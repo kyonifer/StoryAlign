@@ -16,7 +16,7 @@ storyalign is based on the storyteller-platform project available here: https://
 ## Quickstart
 Download the zip containing the binary with this command:
 
-`curl -O -L https://github.com/richwaters/StoryAlign/releases/latest/download/storyalign-macos-arm64.zip`
+`curl -O -L https://codeberg.org/richwaters/StoryAlign/releases/download/latest/storyalign-macos-arm64.zip`
 
 - unzip the downloaded file
 
@@ -29,7 +29,7 @@ On first run, it will prompt for confirmation to download necessary model files,
       
 ## Source Installation
 
--  git clone https://github.com/richwaters/StoryAlign.git
+-  git clone https://codeberg.org/richwaters/StoryAlign
 -  cd StoryAlign
 -  make install
 
@@ -63,7 +63,8 @@ location in your PATH or run it in place.
       option. The 'group' option moves the highlight with each word or small
       group of words based on timing. This reduces the page-stuck time while
       keeping things relatively smooth & accurate. The 'word' option moves the
-      highlight with each individual word, which can feel a little choppy.
+      highlight with each individual word. This option is the most prone to
+      misalignments.
 
 **--whisper-model** \<file\>
       The whisper model file. This is a 'ggml' file compatible with the
@@ -222,7 +223,7 @@ Usage is: generate_schemes_for_book.sh \<options\> \<epub file\>
 
 ## Contributing
 
-Contributions, comments, and bug reports are welcome via GitHub issues, discussions, and pull requests.
+Contributions, comments, and bug reports are welcome via Codeberg issues and pull requests.
 
 
 ## License
