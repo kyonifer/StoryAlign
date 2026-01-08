@@ -101,7 +101,13 @@ public struct EpubParser : SessionConfigurable {
         
         let guide = try parseGuide(from: opfData)
         
-        return try EpubDocument(opfPath: container.opfPath, opfXmlData: opfData, metaInfo: metadata, unzippedURL: tempDir, guide: guide, manifest: manifest, spine: spine, nav:nav)
+        let epub = try EpubDocument(opfPath: container.opfPath, opfXmlData: opfData, metaInfo: metadata, unzippedURL: tempDir, guide: guide, manifest: manifest, spine: spine, nav:nav)
+        if (epub.nav?.bodymatterHrefs.isEmpty) ?? true {
+            if sessionConfig.startChapter == nil {
+                logger.log(.warn, "EPUB is missing a 'bodymatter' marker (commonly recommended in EPUB3). If early alignment looks wrong, try configuring a start chapter.")
+            }
+        }
+        return epub
     }
 }
 
