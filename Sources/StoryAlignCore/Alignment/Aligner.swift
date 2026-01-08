@@ -329,14 +329,18 @@ extension Aligner {
         
         return alignedChapter
     }
+
     
     public func finalize(alignedItems: [AlignedChapter], transcription:Transcription) throws -> [AlignedChapter] {
         var lastSentenceRange:SentenceRange? = nil
+
+        let validAlignedChapters = dropOutOfOrderEarly(alignedItems: alignedItems)
         
-        let refinedAlignedItems = alignedItems.map { alignedItem in
+        let refinedAlignedItems = validAlignedChapters.enumerated().map { (index,alignedItem) in
             if alignedItem.isEmpty || alignedItem.alignedSentences.isEmpty {
                 return alignedItem
             }
+
 
             let doRefine = { (alignedItem:AlignedChapter ) -> AlignedChapter in
                 //let chapterSentences = try normalize(sentences: alignedItem.manifestItem.xhtmlSentences)
@@ -367,6 +371,86 @@ extension Aligner {
         lastSentenceRange?.end = lastSentenceRange?.audioFile.duration ?? 0
         
         return refinedAlignedItems
+    }
+    
+    
+    public func firstGoodChapterIndex( alignedItems: [AlignedChapter], minRunForGood:Int, minInversionTimeDiff: Double ) -> Int? {
+        if alignedItems.isEmpty {
+            return nil
+        }
+        if minRunForGood <= 1  {
+            return 0
+        }
+
+        func firstRange(_ item: AlignedChapter) -> SentenceRange? {
+            item.alignedSentences.first?.sentenceRange
+        }
+
+        func inOrder(prev: SentenceRange, next: SentenceRange) -> Bool {
+            let prevPath = prev.audioFile.filePath.path()
+            let nextPath = next.audioFile.filePath.path()
+
+            if nextPath > prevPath { return true }
+            if nextPath < prevPath { return false }
+
+            return (next.start - prev.start) >= minInversionTimeDiff
+        }
+
+        var runStartIndex: Int? = nil
+        var runCount = 0
+        var lastRange: SentenceRange? = nil
+
+        for (i, item) in alignedItems.enumerated() {
+            guard !item.alignedSentences.isEmpty else {
+                continue
+            }
+            let cur = item.alignedSentences[0].sentenceRange
+            if let last = lastRange, inOrder(prev: last, next: cur) {
+                runCount += 1
+            } else {
+                runStartIndex = i
+                runCount = 1
+            }
+
+            lastRange = cur
+
+            if runCount >= minRunForGood {
+                return runStartIndex
+            }
+        }
+
+        return nil
+    }
+    
+    func dropOutOfOrderEarly( alignedItems:[AlignedChapter] ) -> [AlignedChapter] {
+        let minInversionTimeDiff = -300.0  // allow inversions of up to 5 minutes. We're just trying to catch the big stuff
+        let minRunForGood = min( alignedItems.count, 2 )
+        let firstValidChapterIndex = firstGoodChapterIndex(alignedItems: alignedItems, minRunForGood: minRunForGood, minInversionTimeDiff: minInversionTimeDiff)
+        let validAlignedChapters = alignedItems.enumerated().map { (index,alignedItem) in
+            if index >= (firstValidChapterIndex ?? 0) {
+                return alignedItem
+            }
+            if alignedItem.alignedSentences.isEmpty {
+                return alignedItem
+            }
+            let startChapterMsg = {
+                var i = index + 1
+                while i < alignedItems.count {
+                    let nextItem = alignedItems[i]
+                    if !nextItem.alignedSentences.isEmpty {
+                        return "Configuring start chapter to '\(nextItem.manifestItem.nameOrId)' might remove this warning."
+                    }
+                    i += 1
+                }
+                return ""
+            }()
+            logger.log( .warn, "Dropping misaligned chapter: \(alignedItem.manifestItem.nameOrId) \(startChapterMsg)".trimmed() )
+            let nuSkipped = alignedItem.alignedSentences.map {
+                SkippedSentence(chapterSentence: $0.xhtmlSentence, chapterSentenceId: $0.sentenceId)
+            }
+            return alignedItem.with( alignedSentences: [], skippedSentences:( alignedItem.skippedSentences + nuSkipped ) )
+        }
+        return validAlignedChapters
     }
     
     func normalize( sentences:[String] ) throws  -> [String] {
@@ -484,7 +568,7 @@ private extension Aligner {
                         return( fineStart, fineEnd )
                     }
                     let fineStartSentence = max(0, sentenceIndex-6)
-                    let fineEndSentence = min(sentenceIndex+6, transcription.sentences.count)
+                    let fineEndSentence = min(sentenceIndex+6, transcription.sentences.count-1)
                     return (transcription.sentencesOffsets[fineStartSentence].startIndex, transcription.sentencesOffsets[fineEndSentence].endIndex )
                 }()
                 
