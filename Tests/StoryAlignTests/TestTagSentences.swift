@@ -1506,6 +1506,26 @@ class TagSentencesTests: XCTestCase {
         let emptySpans = try xmlTagger.findEmptySentenceSpans(in: doc)
         XCTAssertEqual(emptySpans.count, 3)
     }
+    
+    func testDupIds251_8() throws {
+        let xml = """
+        <span id="kobo.251.8" class="calibre3"> li <i class="calibre7">lorem ipsum dolor sit</i>  <br class="calibre6"/><i class="calibre7">Consectetur adipiscing elit.</i>  <br class="calibre6"/><i class="calibre7">Sed do eiusmod tempor</i>  <br class="calibre6"/><i class="calibre7">Incididunt ut labore et dolore.</i>  <br class="calibre6"/><i class="calibre7">Ut enim ad minim veniam?</i>  <br class="calibre6"/><i class="calibre7">Quis nostrud exercitation ullamco.</i></span>
+        """
+        
+        let expected = """
+            <?xml version="1.0" encoding="utf-8"?>
+            <html>
+              <head/>
+              <body><span id="kobo.251.8" class="calibre3"><span id="chapter_one-sentence0"> li <i class="calibre7">lorem ipsum dolor sit</i> <br class="calibre6"/><i class="calibre7">Consectetur adipiscing elit.</i></span> <br class="calibre6"/><span id="chapter_one-sentence1"><i class="calibre7">Sed do eiusmod tempor</i> <br class="calibre6"/><i class="calibre7">Incididunt ut labore et dolore.</i></span> <br class="calibre6"/><span id="chapter_one-sentence2"><i class="calibre7">Ut enim ad minim veniam?</i></span> <br class="calibre6"/><span id="chapter_one-sentence3"><i class="calibre7">Quis nostrud exercitation ullamco.</i></span></span></body>
+            </html>
+            """
+        let doc: Document = try SwiftSoup.parse(xml)
+        let sentences = try xmlTagger.getXHtmlSentences(from: xml)
+        let result = try xmlTagger.tag(sentences: sentences, in: doc, chapterId: "chapter_one")
+        
+        XCTAssert(result == expected)
+    }
+
 }
 
 

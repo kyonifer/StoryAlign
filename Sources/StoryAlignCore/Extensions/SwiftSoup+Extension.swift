@@ -21,9 +21,22 @@ extension Node {
     }
     
     func xmlFormatted(indentLevel: Int = 0) throws -> String {
+        let indent = String(repeating: "  ", count: indentLevel)
 
-        if let dt = self as? DocumentType {
-            return try dt.outerHtml()
+        if let _ = self as? DocumentType {
+            return "<!DOCTYPE html>"
+            // This doesn't work when updating epub2
+            //return try dt.outerHtml()
+        }
+        
+        // Mostly to fix epub2
+        if let el = self as? Element, el.tagName() == "meta" {
+            let httpEquiv = try attr("http-equiv").lowercased()
+            let content = try attr("content").lowercased()
+
+            if httpEquiv == "content-type" || content.contains("charset=") || content.contains("text/html") {
+                return indent + "<meta charset=\"utf-8\"/>"
+            }
         }
 
         // 1) Strip off the SwiftSoup “#root” wrapper, but add our XML prolog
@@ -47,7 +60,6 @@ extension Node {
                 .joined(separator: "\n")
         }
         
-        let indent = String(repeating: "  ", count: indentLevel)
         
         if let cmt = self as? Comment {
             let cmtHtml = try cmt.outerHtml()
@@ -202,13 +214,34 @@ extension Element {
         let attributes = (getAttributes()?.asList() ?? [])
         let shouldSort =  (parent()?.tagName() == "manifest" && !mediaOverlay.isEmpty)
         let sortedAttributes = shouldSort ? try sortAttributes(attributes) : attributes
+        let tagName = self.tagName().lowercased()
         let attrString = try sortedAttributes.compactMap {
+            let val = $0.getValue()
             let key = $0.getKey()
             if key == XHTMLTagger.dataSpaceAfterAttrName {
                 return nil
             }
-            let raw = $0.getValue()
-            let normalized = try Entities.unescape(raw)
+
+            // Epub2 cleanup
+            if tagName == "table" {
+                if key == "summary"  {
+                    return nil
+                }
+                if key == "border" {
+                    if val.trimmed().hasPrefix("0") {
+                        return nil
+                    }
+                }
+            }
+            if tagName == "tr" || tagName == "td" || tagName == "th" {
+                if key == "valign" {
+                    return nil
+                }
+                if key == "align" {
+                    return nil
+                }
+            }
+            let normalized = try Entities.unescape(val)
             let escaped = normalized.escapingXMLEntities()
             return "\(key)=\"\(escaped)\""
         }.joined(separator: " ")

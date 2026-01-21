@@ -564,8 +564,12 @@ extension XHTMLTagger {
 }
 
 extension XHTMLTagger {
-
+    /*
+     * Fixes duplicate span ids by collapsing repeated <span id="..."> wrappers into a single canonical wrapper per id. These dups can be created by the tagging when wrapping sentences containing or within othe spans. For each duplicated id, it unwraps all inner occurrences inside sentence spans, then moves the affected sentence spans (plus any immediate same-id sibling spans like <span id="..."><br/></span>) under the canonical wrapper to preserve reading order while eliminating duplicate ids.
+     */
     func mergeDupSpans(in doc: Document) throws {
+        
+        // Collect all spans-with-id once, grouped by id, and keep ids in first-seen document order.
         let allWithId = try doc.select("span[id]").array()
         var byId = [String: [Element]]()
         for s in allWithId {
@@ -581,19 +585,33 @@ extension XHTMLTagger {
                 seen.insert(id)
             }
         }
-
-        var processedIds = Set<String>()
+        // Find sentence spans in document order, then index inner spans by (innerId -> sentenceSpanId -> [Element]).
         let sentenceSpansInDocOrder = try doc.select("span[id*=sentence]").array()
+        let byIdBySentenceSpan: [String: [String: [Element]]] = try sentenceSpansInDocOrder.reduce(into: [:]) { acc, sentenceSpan in
+            let sentenceSpanId = try sentenceSpan.attr("id")
+            for inner in try sentenceSpan.select("span[id]").array() {
+                let innerId = try inner.attr("id")
+                acc[innerId, default: [:]][sentenceSpanId, default: []].append(inner)
+            }
+        }
+
+        // Track which ids we've already merged so nested/overlapping merges place wrappers consistently.
+        var processedIds = Set<String>()
 
         for id in orderedIds {
-            guard let group = byId[id], !group.isEmpty else { continue }
+            // For each duplicated id: gather the sentence spans that contain it (in order) and create the merged wrapper.
 
-            var sentenceSpans: [Element] = []
-            for chap in sentenceSpansInDocOrder {
-                if try chap.select("span[id=\(id)]").first() != nil {
-                    sentenceSpans.append(chap)
+            guard let group = byId[id], !group.isEmpty else { continue }
+            guard let bySentence = byIdBySentenceSpan[id] else { continue }
+            let sentenceSpans:[Element] = try sentenceSpansInDocOrder.compactMap { sentenceSpan in
+                let sid = try sentenceSpan.attr("id")
+                guard bySentence[sid] != nil else {
+                    return nil
                 }
+                return sentenceSpan
             }
+            
+            
             if sentenceSpans.isEmpty { continue }
 
             let merged = Element(Tag("span"), "")
@@ -601,10 +619,11 @@ extension XHTMLTagger {
                 try merged.attr(a.getKey(), a.getValue())
             }
 
-            let firstChap = sentenceSpans[0]
-            var anchor: Element = firstChap
+            // Insert the merged wrapper before/after the first relevant sentence span, respecting earlier processed wrappers.
+            let firstSentenceSpan = sentenceSpans[0]
+            var anchor: Element = firstSentenceSpan
             var placeAfter = false
-            var p = firstChap.parent()
+            var p = firstSentenceSpan.parent()
             while let parent = p {
                 if parent.tagName() == "span", parent.hasAttr("id") {
                     let pid = try parent.attr("id")
@@ -622,9 +641,11 @@ extension XHTMLTagger {
                 try anchor.before(merged)
             }
 
-            for chap in sentenceSpans {
+            for sentenceSpan in sentenceSpans {
+                // Within each sentence span: unwrap all inner spans with this id, then (if not nested) move the sentence span into merged and absorb trailing same-id siblings.
+
                 var insidePrev = false
-                var q = chap.parent()
+                var q = sentenceSpan.parent()
                 while let parent = q {
                     if parent.tagName() == "span", parent.hasAttr("id") {
                         let pid = try parent.attr("id")
@@ -633,7 +654,11 @@ extension XHTMLTagger {
                     q = parent.parent()
                 }
 
-                while let inner = try chap.select("span[id=\(id)]").first() {
+                let sid = try sentenceSpan.attr("id")
+                let inners = bySentence[sid] ?? []
+                for inner in inners {
+                    if inner.parent() == nil { continue }
+                    
                     while inner.childNodeSize() > 0 {
                         let n = inner.childNode(0)
                         if insidePrev {
@@ -646,7 +671,26 @@ extension XHTMLTagger {
                 }
 
                 if !insidePrev {
-                    try merged.appendChild(chap)
+                    var trailingSameIdSiblings: [Element] = []
+                    var sib = sentenceSpan.nextSibling()
+                    while let e = sib as? Element {
+                        if e.tagName() == "span" && e.hasAttr("id") {
+                            if (try e.attr("id")) == id {
+                                trailingSameIdSiblings.append(e)
+                                sib = e.nextSibling()
+                                continue
+                            }
+                        }
+                        break
+                    }
+                    try merged.appendChild(sentenceSpan)
+                    for e in trailingSameIdSiblings {
+                        while e.childNodeSize() > 0 {
+                            let n = e.childNode(0)
+                            try merged.appendChild(n)
+                        }
+                        try e.remove()
+                    }
                 }
             }
 

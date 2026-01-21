@@ -1,0 +1,14 @@
+{
+  "audioBookURL": "https://archive.org/download/thetimemachineversion_7_2105_librivox/TimeMachine7_librivox.m4b",
+  "epubURL": "https://www.gutenberg.org/ebooks/35.epub.images",
+  "epubSha256": "d10a474dee55713b5376ef2e09028730960c0fa228f182784d41d6500db6f55a",
+  "testConfigs": [
+    {
+      "modelName": "ggml-tiny.en.bin",
+      "granularity": "segment",
+      "startChapter": "I. Introduction",
+      "endChapter": "THE FULL PROJECT GUTENBERG LICENSE",
+      "expectedSha256": "70567ab22a4a7fa311d6b8b9fd41a7422e1b06117c0ecea039f6d45de1cb6064"
+    }
+  ]
+}

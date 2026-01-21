@@ -11,4 +11,8 @@ struct AssetPaths {
     static let styles = "\(root)/Styles"
     static let audio = "\(root)/Audio"
     static let mediaOverlays = "\(root)/MediaOverlays"
+
+    // Used when converting from epub2
+    static let nav = "\(root)/nav.xhtml"
+
 }

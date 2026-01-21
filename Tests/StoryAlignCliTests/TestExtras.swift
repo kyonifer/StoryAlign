@@ -32,3 +32,24 @@ extension TestExtras {
         try await runTest(for: "Thief_of_Night")
     }
 }
+
+
+class TestEpub2Extras: XCTestCase, FullBookTester {
+    let testBookDir = "\(SRCROOT)/Tests/TestBooks/extras/epub2"
+    
+    override func setUp() async throws {
+        try await super.setUp()
+        if !FileManager.default.fileExists(atPath: testBookDir) {
+            throw XCTSkip("TestBooks/extras folder not found")
+        }
+    }
+}
+
+extension TestEpub2Extras {
+    func testDoc() async throws {
+        try await runTest(for: "Doc")
+    }
+    func testUnderHeaven() async throws {
+        try await runTest(for: "Under_Heaven")
+    }
+}

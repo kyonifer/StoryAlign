@@ -1,0 +1,98 @@
+{
+  "alignmentStats" : {
+    "chapterSentenceCount" : 1961,
+    "exactMatches" : 1,
+    "interpolated" : 0,
+    "matchesIgnoringAllPunctuation" : 424,
+    "matchesIgnoringEndsPunctuation" : 268,
+    "missedChapterSentences" : 0,
+    "missedChapters" : 0,
+    "nearMatchs" : 738,
+    "recoverable" : 6,
+    "skipped" : 6,
+    "smilSpans" : 3420,
+    "trimmedLeadingMatches" : 524,
+    "wordCount" : 32535
+  },
+  "audioPath" : "file:.\/Tests\/TestBooks\/epub2\/The_Time_Machine\/The_Time_Machine.m4b",
+  "beamSize" : 7,
+  "epubPath" : "file:.\/Tests\/TestBooks\/epub2\/The_Time_Machine\/The_Time_Machine.epub",
+  "fastPaceSentences" : [
+    {
+      "chapterId" : "item6",
+      "chapterName" : "IV. Time Travelling",
+      "sentences" : [
+        {
+          "chapterSentence" : "> ",
+          "chapterSentenceId" : 2,
+          "duration" : 0.0799999999999983,
+          "pace" : 0.0799999999999983,
+          "transcriptionSentence" : " I",
+          "zscore" : -1.509889908256713
+        }
+      ]
+    }
+  ],
+  "longDurationSentences" : [
+
+  ],
+  "missingChapterSentences" : [
+
+  ],
+  "modelName" : "ggml-tiny.en",
+  "osVersion" : "macOS 26.2",
+  "outputPath" : "file:.\/Tests\/TestBooks\/epub2\/The_Time_Machine\/The_Time_Machine_narrated_tiny.en_segment.epub",
+  "rebuiltSentences" : [
+
+  ],
+  "runtime" : 65.17280101776123,
+  "score" : 99.9,
+  "shortDurationSentences" : [
+
+  ],
+  "slowPaceSentences" : [
+
+  ],
+  "stageRunTimes" : {
+    "align" : [
+      790487937.655829,
+      790487952.891218
+    ],
+    "audio" : [
+      790487892.429667,
+      790487893.256244
+    ],
+    "epub" : [
+      790487891.972803,
+      790487892.429653
+    ],
+    "export" : [
+      790487955.001713,
+      790487957.145657
+    ],
+    "report" : [
+      790487957.145682,
+      790487957.843448
+    ],
+    "transcribe" : [
+      790487893.256251,
+      790487937.655822
+    ],
+    "xml" : [
+      790487952.891233,
+      790487955.001703
+    ]
+  },
+  "toolTitle" : "storyalign 1.1-dev",
+  "transcriptionStats" : {
+    "averagePace" : 0.3618725120889427,
+    "avgSecsPerVoiceLen" : 0.08334415491180688,
+    "endGaps" : 1006,
+    "fastPaceThreshold" : 0.15,
+    "fastPaced" : 0,
+    "medianPace" : 0.34558441558441655,
+    "repaired" : 0,
+    "segmentsCount" : 2396,
+    "startGaps" : 200
+  }
+}

@@ -33,11 +33,12 @@ public struct EpubParser : SessionConfigurable {
         let metadata = try parseMetaInfo(from: opfData)
         let spine = try parseSpine(from: opfData)
         
-        let manifestItems = try parseManifest(from: opfData)
+        let opfManifestItems = try parseManifest(from: opfData)
         
+        var docResources:Set<URL> = []
         
         let nav:EpubNav? = try? {
-            let navHref = manifestItems.filter { $0.properties?.contains("nav") == true }.first?.href
+            let navHref = opfManifestItems.filter { $0.properties?.contains("nav") == true }.first?.href
             guard let navHref else {
                 return nil
             }
@@ -48,61 +49,85 @@ public struct EpubParser : SessionConfigurable {
             return nav
 
         }() ?? nil
-    
-        let tocDict = nav?.tocDict ?? [:]
         
-        let spindItemsByIdRef = spine.items.reduce(into: [String:EpubSpineItem]()) { result, item in
+        let ncx:Epub2Ncx? = metadata.isEpub2 ? try? parseNcx( from:opfFullURL, parsedManifestItems: opfManifestItems, spine: spine ) : nil
+        
+        let tocDict = nav?.tocDict ?? ncx?.tocDict ?? [:]
+        
+        let spineItemsByIdRef = spine.items.reduce(into: [String:EpubSpineItem]()) { result, item in
             result[item.idref] = item
         }
-
-        let manifest = try manifestItems.enumerated().map { (index,itemArg) in
-            var item = itemArg
+        
+        let manifest = try opfManifestItems.enumerated().compactMap { (index,opfManifestItem) -> EpubManifestItem? in
             let navDir = URL(filePath: nav?.href ?? "").deletingLastPathComponent().path()
 
             let itemName = {
-                if let name = tocDict[item.href] {
+                if let name = tocDict[opfManifestItem.href] {
                     return name
                 }
-                let hrefUrl = URL(filePath: item.href)
+                let hrefUrl = URL(filePath: opfManifestItem.href)
                 if hrefUrl.deletingLastPathComponent().path() == navDir {
                     if let name = tocDict[hrefUrl.lastPathComponent] {
                         return name
                     }
                 }
-                return item.id
+                return opfManifestItem.id
             }()
-            item.name = String(itemName.prefix(32))
 
-            guard let url = URL( string:item.href, relativeTo: opfFullURL.deletingLastPathComponent() ) else {
+            guard let url = URL( string:opfManifestItem.href, relativeTo: opfFullURL.deletingLastPathComponent() ) else {
                 throw StoryAlignError("Cannot find manifest item content" )
             }
             defer {
-                sessionConfig.progressUpdater?.updateProgress(for: .epub, msgPrefix: "Processing '\(item.nameOrId)'", increment: 1, total: manifestItems.count, unit:.none)
+                let progressName = String(itemName.prefix(32))
+                sessionConfig.progressUpdater?.updateProgress(for: .epub, msgPrefix: "Processing '\(progressName)'", increment: 1, total: opfManifestItems.count, unit:.none)
             }
-            item.filePath = url
-            if !spine.contains(manifestItemId: item.id) {
-                logger.log( .info, "Ignoring manifest item \(item.id)")
-                return item
+            //item.filePath = url
+            if opfManifestItem.mediaType != EpubMediaTypes.xhtmlXml {
+                //if !spine.contains(manifestItemId: opfManifestItem.id) {
+                logger.log( .info, "Ignoring nonXhtmlItem in manifest: \(opfManifestItem.id)")
+                return nil
             }
 
-            logger.log(.info, "Parsing manifest item \(item.id)")
+            logger.log(.info, "Parsing manifest item \(opfManifestItem.id)")
             let xmlData = try Data(contentsOf: url)
-            item.xmlData = xmlData
-            (item.text, item.hasScript) = try parseText(from:xmlData )
-            item.xhtmlSentences = try XHTMLTagger(sessionConfig: sessionConfig).getXHtmlSentences(from: item.xmlText)
-
-            guard let spineItem = spindItemsByIdRef[item.id] else {
-                throw StoryAlignError("Cannot find spine item for \(item.id)")
+            let xmlText = String(data: xmlData, encoding: .utf8) ?? ""
+            //item.xmlData = xmlData
+            let (itemText, itemHasScript, itemResources) = try parseText(from:xmlData )
+            
+            let itemResourceUrls = itemResources.map {
+                url.deletingLastPathComponent().appendingPathComponent($0)
             }
-            item.spineItemIndex = spineItem.index
-            return item
+            docResources.formUnion(itemResourceUrls)
+            
+            let xhtmlSentences = try XHTMLTagger(sessionConfig: sessionConfig).getXHtmlSentences(from: xmlText)
+
+            let spineItemIndex = spineItemsByIdRef[opfManifestItem.id]?.index  ?? -1
+            //guard let spineItem = spindItemsByIdRef[opfManifestItem.id] else {
+            //throw StoryAlignError("Cannot find spine item for \(opfManifestItem.id)")
+            //}
+            //item.spineItemIndex = spineItem.index
+
+            let manifestItem = EpubManifestItem(
+                id: opfManifestItem.id,
+                href: opfManifestItem.href,
+                mediaType: opfManifestItem.mediaType,
+                properties: opfManifestItem.properties,
+                spineItemIndex: spineItemIndex,
+                text: itemText,
+                xmlData: xmlData,
+                hasScript: itemHasScript,
+                xhtmlSentences: xhtmlSentences,
+                name: itemName,
+                filePath: url)
+
+            return manifestItem
         }
 
         
         let guide = try parseGuide(from: opfData)
         
-        let epub = try EpubDocument(opfPath: container.opfPath, opfXmlData: opfData, metaInfo: metadata, unzippedURL: tempDir, guide: guide, manifest: manifest, spine: spine, nav:nav)
-        if (epub.nav?.bodymatterHrefs.isEmpty) ?? true {
+        let epub = try EpubDocument(opfPath: container.opfPath, opfXmlData: opfData, metaInfo: metadata, unzippedURL: tempDir, guide: guide, manifest: manifest, spine: spine, nav:nav, ncx:ncx, resources: Array(docResources))
+        if !epub.isEpub2 && ((epub.nav?.bodymatterHrefs.isEmpty) ?? true) {
             if sessionConfig.startChapter == nil {
                 logger.log(.warn, "EPUB is missing a 'bodymatter' marker (commonly recommended in EPUB3). If early alignment looks wrong, try configuring a start chapter.")
             }
@@ -168,7 +193,6 @@ fileprivate extension EpubParser {
         private var currentElement = ""
         private var foundCharacters = ""
         
-        
         func parser(_ parser: XMLParser, didStartElement elementName: String,
                     namespaceURI: String?, qualifiedName qName: String?,
                     attributes attributeDict: [String : String] = [:]) {
@@ -176,11 +200,7 @@ fileprivate extension EpubParser {
             foundCharacters = ""
             
             if elementName.lowercased() == "package" {
-                if attributeDict["version"] == "2.0" {
-                    error = StoryAlignError( "This looks like an epub 2.0 file. Only 3.0 is supported currently." )
-                    parser.abortParsing()
-                    return
-                }
+                metaInfo.version = attributeDict["version"]
             }
             if elementName == "dc:contributor" {
                 if let id = attributeDict["id"] {
@@ -233,8 +253,16 @@ fileprivate extension EpubParser {
 ////////////////////////////////////////
 // MARK: Manifest Parser
 //
+struct OpfManifestItem {
+    let id:String
+    let href: String
+    let mediaType: String?
+    let properties: [String]?
+}
+
+
 fileprivate extension EpubParser {
-    func parseManifest(from opfData: Data) throws -> [EpubManifestItem] {
+    func parseManifest(from opfData: Data) throws -> [OpfManifestItem] {
         let parser = XMLParser(data: opfData)
         let delegate = ManifestParserDelegate()
         parser.delegate = delegate
@@ -246,7 +274,7 @@ fileprivate extension EpubParser {
     
     
     class ManifestParserDelegate: NSObject, XMLParserDelegate {
-        var manifestItems = [EpubManifestItem]()
+        var manifestItems = [OpfManifestItem]()
         private var inManifest = false
         
         func parser(_ parser: XMLParser,
@@ -263,7 +291,7 @@ fileprivate extension EpubParser {
                 if let id = attributeDict["id"], let href = attributeDict["href"] {
                     let mediaType = attributeDict["media-type"]
                     let props = attributeDict["properties"]?.split(separator: " ").map { String($0) }
-                    manifestItems.append(EpubManifestItem(id: id, href: href, mediaType: mediaType, properties: props))
+                    manifestItems.append(OpfManifestItem(id: id, href: href, mediaType: mediaType, properties: props))
                 }
             }
         }
@@ -281,7 +309,7 @@ fileprivate extension EpubParser {
 ////////////////////////////////////////
 // MARK: Guide Parser
 //
-fileprivate extension EpubParser {
+extension EpubParser {
     func parseGuide(from opfData: Data) throws -> [EpubGuideItem] {
         let parser = XMLParser(data: opfData)
         let delegate = GuideParserDelegate()
@@ -353,6 +381,9 @@ fileprivate extension EpubParser {
                     attributes attributeDict: [String : String] = [:]) {
             
             if elementName == "spine" {
+                if let tocID = attributeDict["toc"] {
+                    toc = tocID
+                }
                 inSpine = true
                 return
             }
@@ -383,14 +414,19 @@ fileprivate extension EpubParser {
 
 
 extension EpubParser {
-    func parseText(from xmlData:Data) throws -> (String,Bool) {
+    func parseText(from xmlData:Data) throws -> (String,Bool,Set<String>) {
+        return try Self.parseText(from: xmlData)
+    }
+
+    
+    static func parseText(from xmlData:Data) throws -> (String,Bool,Set<String>) {
         let parser = XMLParser(data: xmlData)
         let delegate = XmlTextParserDelegate()
         parser.delegate = delegate
         guard parser.parse() else {
             throw StoryAlignError( "Parsing text from xml failed" )
         }
-        return (delegate.extractedText, delegate.hasScript )
+        return (delegate.extractedText, delegate.hasScript, delegate.resources)
     }
     
     
@@ -398,6 +434,7 @@ extension EpubParser {
         var text = String()
         var hasScript:Bool = false
         private var inBody = false
+        var resources:Set<String> = []
         
         var extractedText = ""
           
@@ -411,7 +448,16 @@ extension EpubParser {
         
         func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String : String] = [:]) {
             if elementName == "script" {
+                if let src = attributeDict["src"] {
+                    resources.insert(src)
+                }
                 hasScript = true
+            }
+            if elementName == "link" {
+                if let href = attributeDict["href"] {
+                    resources.insert(href)
+                }
+                inBody = true
             }
             if elementName == "body" {
                 inBody = true
@@ -531,6 +577,172 @@ fileprivate extension EpubParser {
         
         func parserDidEndDocument(_ parser: XMLParser) {
             nav.toc.append(contentsOf: tocEntries)
+        }
+    }
+}
+
+
+public struct Epub2Ncx : Codable, Sendable {
+    let docTitle: String
+    let navPoints: [NcxNavPoint]
+    let ncxHref: String
+    let ncxId: String
+    
+    var tocDict:[String:String] {
+        let toc:[EpubTocEntry] = navPoints.compactMap { navPoint in
+            guard let src = navPoint.src else { return nil }
+            return EpubTocEntry(href: src , title: navPoint.label)
+        }
+        return toc.reduce(into: [:]) { result, entry in
+            result[entry.href.removingFragment()] = entry.title
+        }
+    }
+}
+
+public struct NcxNavPoint : Codable, Sendable {
+    public var label: String
+    public var src: String?
+    public var children: [NcxNavPoint]
+    public init(label: String = "", src: String? = nil, children: [NcxNavPoint] = []) {
+        self.label = label
+        self.src = src
+        self.children = children
+    }
+}
+
+extension EpubParser {
+    func parseNcx(from opfURL:URL, parsedManifestItems: [OpfManifestItem], spine:EpubSpine) throws -> Epub2Ncx? {
+        let ncxItem:OpfManifestItem? = {
+            if !spine.toc.isEmpty {
+                if let item = parsedManifestItems.first(where:({ $0.id == spine.toc })) {
+                    return item
+                }
+            }
+            return parsedManifestItems.first(where: ({ $0.mediaType == "application/x-dtbncx+xml" }))
+        }()
+
+        guard let ncxItem else {
+            return nil
+        }
+
+        let ncx = try parseNcx( from:opfURL, ncxManifestItem: ncxItem )
+        return ncx
+    }
+
+    
+    func parseNcx(from opfURL:URL, ncxManifestItem ncx:OpfManifestItem) throws -> Epub2Ncx {
+        let baseUrl = opfURL.deletingLastPathComponent()
+        let ncxUrl = baseUrl.appendingPathComponent(ncx.href)
+        let navData = try Data(contentsOf: ncxUrl)
+        let (docTitle, navPoints ) = try parseNcx(from: navData)
+        return Epub2Ncx( docTitle: docTitle, navPoints: navPoints, ncxHref: ncx.href, ncxId: ncx.id )
+    }
+    
+    func parseNcx(from navData:Data) throws -> (docTitle:String, navPoints:[NcxNavPoint]) {
+        let parser = XMLParser(data: navData)
+        let delegate = NcxParseDelegate()
+        parser.delegate = delegate
+        guard parser.parse() else {
+            throw StoryAlignError( "Failed to parse ncx." )
+        }
+        return (delegate.docTitle, delegate.navPoints)
+    }
+
+    
+    class NcxParseDelegate: NSObject, XMLParserDelegate {
+        var navPoints: [NcxNavPoint] = []
+        var docTitle:String = ""
+
+        private var textBuf = ""
+        private var inDocTitle = false
+        private var inNavLabel = false
+        private var inText = false
+        private var stack: [NcxNavPoint] = []
+
+        
+        
+        private func localName(_ raw: String) -> String {
+            if let i = raw.lastIndex(of: ":") { return String(raw[raw.index(after: i)...]) }
+            return raw
+        }
+        
+        func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String: String]) {
+            let n = localName(qName ?? elementName)
+            textBuf = ""
+            
+            if n == "navPoint" {
+                stack.append(NcxNavPoint())
+                return
+            }
+            
+            if n == "docTitle" {
+                inDocTitle = true
+                return
+            }
+            
+            if n == "navLabel" {
+                inNavLabel = true
+                return
+            }
+            
+            if n == "text" {
+                inText = true
+                return
+            }
+            
+            if n == "content" {
+                guard var cur = stack.popLast() else { return }
+                cur.src = attributeDict["src"]
+                stack.append(cur)
+                return
+            }
+        }
+        
+        func parser(_ parser: XMLParser, foundCharacters string: String) {
+            if inText { textBuf += string }
+        }
+        
+        func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?) {
+            let n = localName(qName ?? elementName)
+            
+            if n == "text" {
+                let t = textBuf.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !t.isEmpty {
+                    if inDocTitle {
+                        if docTitle.isEmpty { docTitle = t }
+                    } else if inNavLabel {
+                        if var cur = stack.popLast() {
+                            if cur.label.isEmpty { cur.label = t }
+                            stack.append(cur)
+                        }
+                    }
+                }
+                inText = false
+                textBuf = ""
+                return
+            }
+            
+            if n == "navLabel" {
+                inNavLabel = false
+                return
+            }
+            
+            if n == "docTitle" {
+                inDocTitle = false
+                return
+            }
+            
+            if n == "navPoint" {
+                guard let finished = stack.popLast() else { return }
+                if stack.isEmpty {
+                    navPoints.append(finished)
+                    return
+                }
+                var parent = stack.removeLast()
+                parent.children.append(finished)
+                stack.append(parent)
+                return
+            }
         }
     }
 }

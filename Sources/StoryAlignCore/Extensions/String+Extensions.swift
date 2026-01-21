@@ -40,6 +40,10 @@ public extension String {
         return replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
     }
     
+    func removingFragment() -> String {
+        split(separator: "#", maxSplits: 1).first.map(String.init) ?? self
+    }
+    
     func safeSubstring(from start: Int, to end: Int) -> String {
         let lower = max(0, min(start, count))
         let upper = max(lower, min(end, count))

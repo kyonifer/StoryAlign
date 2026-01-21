@@ -52,9 +52,8 @@ find . -type f \( \
 \) -delete
 
 for opf in $(find . -name '*.opf'); do
-  sed -i '' 's/<meta property="dcterms:modified">.*$//g' "$opf"
-  sed -i '' 's/<dc:contributor id="storyalign-contributor-.*$//g' "$opf"
-  sed -i '' 's/<meta refines="#storyalign-contributor-.*$//g' "$opf"
+  sed -i '' -E 's|( <meta[^>]*property="dcterms:modified"[^>]*>)[^<]*(</meta>)|\12999-12-31T23:59:59Z\2|g' "$opf"
+  sed -i '' -E 's|(<dc:contributor[^>]*id="storyalign-contributor-[^"]*"[^>]*>)[^<]*(</dc:contributor>)|\1StoryAlign vX.Y.Z-test\2|g' "$opf"
 done
 
 export LC_COLLATE=en_US.UTF-8

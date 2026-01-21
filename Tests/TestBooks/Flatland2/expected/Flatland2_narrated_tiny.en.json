@@ -20,7 +20,7 @@
   "fastPaceSentences" : [
     {
       "chapterId" : "chapter-14.xhtml",
-      "chapterName" : "XIV: How I Vainly Tried to Expla",
+      "chapterName" : "XIV: How I Vainly Tried to Explain the Nature of Flatland",
       "sentences" : [
         {
           "chapterSentence" : "The frail form of a woman, being liable to be shattered by such an approximation, must be preserved by the State; but since women cannot be distinguished by the sense of sight from men, the law ordains universally that neither man nor woman shall be approached so closely as to destroy the interval between the approximator and the approximated.",
@@ -34,7 +34,7 @@
     },
     {
       "chapterId" : "chapter-15.xhtml",
-      "chapterName" : "XV: Concerning a Stranger from S",
+      "chapterName" : "XV: Concerning a Stranger from Spaceland",
       "sentences" : [
         {
           "chapterSentence" : "Then he added more mildly, “I have a message, dear Madam, to your husband, which I must not deliver in your presence; and, if you would suffer us to retire for a few minutes⁠—” But my wife would not listen to the proposal that our august visitor should so incommode himself, and assuring the Circle that the hour of her own retirement had long passed, with many reiterated apologies for her recent indiscretion, she at last retreated to her apartment.",
@@ -48,7 +48,7 @@
     },
     {
       "chapterId" : "chapter-17.xhtml",
-      "chapterName" : "XVII: How the Sphere, Having in ",
+      "chapterName" : "XVII: How the Sphere, Having in Vain Tried Words, Resorted to Deeds",
       "sentences" : [
         {
           "chapterSentence" : "For example, I am ascending; now I can see your neighbour the Hexagon and his family in their several apartments; now I see the inside of the Theatre, ten doors off, from which the audience is only just departing; and on the other side a Circle in his study, sitting at his books. ",
@@ -62,7 +62,7 @@
     },
     {
       "chapterId" : "chapter-19.xhtml",
-      "chapterName" : "XIX: How, Though the Sphere Show",
+      "chapterName" : "XIX: How, Though the Sphere Showed Me Other Mysteries of Spaceland, I Still Desired More; and What Came of It",
       "sentences" : [
         {
           "chapterSentence" : "What therefore more easy than now to take his servant on a second journey into the blessed region of the Fourth Dimension, where I shall look down with him once more upon this land of Three Dimensions, and see the inside of every three-dimensioned house, the secrets of the solid earth, the treasures of the mines in Spaceland, and the intestines of every solid living creature, even of the noble and adorable Spheres.",
@@ -76,7 +76,7 @@
     },
     {
       "chapterId" : "chapter-21.xhtml",
-      "chapterName" : "XXI: How I Tried to Teach the Th",
+      "chapterName" : "XXI: How I Tried to Teach the Theory of Three Dimensions to My Grandson, and with What Success",
       "sentences" : [
         {
           "chapterSentence" : "Discussing the matter with him, a mere boy, I should be in perfect safety; for he would know nothing of the Proclamation of the Council; whereas I could not feel sure that my sons⁠—so greatly did their patriotism and reverence for the Circles predominate over mere blind affection⁠—might not feel compelled to hand me over to the Prefect, if they found me seriously maintaining the seditious heresy of the Third Dimension.",
@@ -103,7 +103,7 @@
     }
   ],
   "modelName" : "ggml-tiny.en",
-  "osVersion" : "macOS 26.1",
+  "osVersion" : "macOS 26.2",
   "outputPath" : "file:.\/Tests\/TestBooks\/Flatland2\/Flatland2_narrated_tiny.en.epub",
   "rebuiltSentences" : [
     {
@@ -135,7 +135,7 @@
     },
     {
       "chapterId" : "chapter-21.xhtml",
-      "chapterName" : "XXI: How I Tried to Teach the Th",
+      "chapterName" : "XXI: How I Tried to Teach the Theory of Three Dimensions to My Grandson, and with What Success",
       "sentences" : [
         {
           "chapterSentence" : "How silly it is! ",
@@ -175,7 +175,7 @@
       ]
     }
   ],
-  "runtime" : 127.34384286403656,
+  "runtime" : 131.78219199180603,
   "score" : 98.56,
   "shortDurationSentences" : [
 
@@ -183,7 +183,7 @@
   "slowPaceSentences" : [
     {
       "chapterId" : "chapter-15.xhtml",
-      "chapterName" : "XV: Concerning a Stranger from S",
+      "chapterName" : "XV: Concerning a Stranger from Spaceland",
       "sentences" : [
         {
           "chapterSentence" : "My four sons and two orphan Grandchildren had retired to their several apartments; and my wife alone remained with me to see the old Millennium out and the new one in.",
@@ -198,35 +198,35 @@
   ],
   "stageRunTimes" : {
     "align" : [
-      788370940.576297,
-      788371012.476015
+      790489502.136327,
+      790489580.287536
     ],
     "audio" : [
-      788370889.306591,
-      788370890.261326
+      790489452.599804,
+      790489453.682742
     ],
     "epub" : [
-      788370888.748673,
-      788370889.306561
+      790489452.034099,
+      790489452.599767
     ],
     "export" : [
-      788371013.144479,
-      788371016.092584
+      790489580.922347,
+      790489583.816363
     ],
     "report" : [
-      788371016.092613,
-      788371016.646246
+      790489583.816405,
+      790489584.370849
     ],
     "transcribe" : [
-      788370890.261334,
-      788370940.576288
+      790489453.682749,
+      790489502.13632
     ],
     "xml" : [
-      788371012.476025,
-      788371013.144468
+      790489580.287548,
+      790489580.922338
     ]
   },
-  "toolTitle" : "storyalign 0.99.5-dev",
+  "toolTitle" : "storyalign 1.1-dev",
   "transcriptionStats" : {
     "averagePace" : 0.45408347513596786,
     "avgSecsPerVoiceLen" : 0.09938534653868035,

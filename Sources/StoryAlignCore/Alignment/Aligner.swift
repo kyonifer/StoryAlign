@@ -81,7 +81,7 @@ public struct Aligner : SessionConfigurable, Sendable {
         self.sessionConfig = sessionConfig
     }
     
-    public func align( ebook:EpubDocument, AudioBook:AudioBook, rawTranscriptions:[RawTranscription] ) async throws -> [AlignedChapter] {
+    public func align( ebook:EpubDocument, audioBook:AudioBook, rawTranscriptions:[RawTranscription] ) async throws -> [AlignedChapter] {
         
         let rawSegs = rawTranscriptions.flatMap(\.segments)
         logger.log(.debug, "Raw segments" )
@@ -105,7 +105,7 @@ public struct Aligner : SessionConfigurable, Sendable {
         let bodyMatterHrefs = (ebook.nav?.bodymatterHrefs ?? []).map { $0.hrefWithoutFragment }
         let backMatterHrefs = (ebook.nav?.backmatterHrefs ?? []).map { $0.hrefWithoutFragment }
         
-        let sortedManifest = ebook.manifest.sorted { $0.spineItemIndex < $1.spineItemIndex }
+        let sortedManifest = ebook.spineOrderedManifest
         let startManifestItem:EpubManifestItem? = {
             guard let startChapter = sessionConfig.startChapter else {
                 return nil
@@ -183,7 +183,7 @@ public struct Aligner : SessionConfigurable, Sendable {
             return alignedItem
         }
             .sorted { $0.manifestItem.spineItemIndex < $1.manifestItem.spineItemIndex }
-        
+
         
         // This gives another try at chapters that were skipped because they couldn't be found with the course ngramIndex. This tries again with the finer search, but it can be faster since the window is much smaller as the usedOffsets is filled in now.
         let secondPassAlignedItems = try firstPassAlignments.map { alignedItem in

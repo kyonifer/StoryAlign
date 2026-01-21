@@ -20,8 +20,14 @@ public struct EpubExporter : SessionConfigurable {
         
         let totalBytes = Int( try FileManager.default.du( eBook.unzippedURL ))
         
-        let archive = try Archive(url: outputFile, accessMode: .create)
+        
         let folderURL = eBook.unzippedURL.standardizedFileURL
+        if eBook.isEpub2 {
+            let mimetypeURL = folderURL.appendingPathComponent("mimetype")
+            try Data("application/epub+zip".utf8).write(to: mimetypeURL, options: .atomic)
+        }
+        
+        let archive = try Archive(url: outputFile, accessMode: .create)
         logger.log(.debug, "folderURL \(folderURL)")
         try archive.addEntry(with: "mimetype", relativeTo: folderURL, compressionMethod: .none)
 

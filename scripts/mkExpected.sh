@@ -44,6 +44,8 @@ doRunForConfig() {
 
     MODELNAME=$(jq -r '.modelName' <<< "$config")
     GRANULARITY=$(jq -r '.granularity' <<< "$config")
+    START_CHAPTER=$(jq -r '.startChapter // empty' <<< "$config")
+    END_CHAPTER=$(jq -r '.endChapter // empty' <<< "$config")
 
     MODEL=$(echo "$MODELNAME" | sed 's/\.bin$//' | sed 's/ggml-//g')
     NARRATED="${BOOK}_narrated_${MODEL}"
@@ -60,7 +62,15 @@ doRunForConfig() {
 
     EPUBSTRIP="${package_root}/scripts/epubstrip.sh"
 
-    swift run storyalign --report=json --granularity=${GRANULARITY} --outfile=${NARRATED}.epub ${BOOK}.epub ${BOOK}.m4b
+    #swift run storyalign --report=json --granularity=${GRANULARITY} --outfile=${NARRATED}.epub ${BOOK}.epub ${BOOK}.m4b
+    args=(--report=json --granularity=${GRANULARITY} --outfile=${NARRATED}.epub)
+    if [ -n "${START_CHAPTER}" ]; then
+        args+=(--start-chapter "${START_CHAPTER}")
+    fi
+    if [ -n "${END_CHAPTER}" ]; then
+        args+=(--end-chapter "${END_CHAPTER}")
+    fi
+    swift run storyalign "${args[@]}" ${BOOK}.epub ${BOOK}.m4b
 
     checksum=`${EPUBSTRIP} ${NARRATED}.epub`
 
@@ -108,7 +118,8 @@ doRunForConfig() {
 #while IFS= read -r -d '' line; do
 #    configs+=("$line")
 #done < <(jq -c '.testConfigs[]' "testInfo.json" && printf '\0')
-read -A configs < <(jq -c '.testConfigs[]' "testInfo.json")
+#read -A configs < <(jq -c '.testConfigs[]' "testInfo.json")
+configs=("${(@f)$(jq -c '.testConfigs[]' "testInfo.json")}")
 
 # Loop through the array
 for config in "${configs[@]}"; do

@@ -65,7 +65,7 @@ struct StoryAligner {
         if sessionConfig.runStage == .xml || !(persistedState?.xmlFileUpdateCompleted ?? false) {
             logger.log(.timestamp, "Updating XML ... ")
             stageStartTme = Date().timeIntervalSinceReferenceDate
-            try await XMLUpdater(sessionConfig: sessionConfig).updateXml(forEbook: eBook, audioBook: audioBook, alignedChapters: alignedChapters, )
+            try await EpubXmlUpdater(sessionConfig: sessionConfig).update(epub: eBook, audioBook: audioBook, alignedChapters: alignedChapters )
             stageRunTimes[.xml] =  stageStartTme ..< Date().timeIntervalSinceReferenceDate
 
             logger.log(.timestamp, "XML update complete.")
@@ -156,7 +156,7 @@ private extension StoryAligner {
             }
         }
         logger.log(.timestamp, "Starting alignment")
-        let alignedChapters = try await Aligner(sessionConfig: sessionConfig).align(ebook: ebook, AudioBook: audioBook, rawTranscriptions: transcriptions)
+        let alignedChapters = try await Aligner(sessionConfig: sessionConfig).align(ebook: ebook, audioBook: audioBook, rawTranscriptions: transcriptions)
         logger.log(.timestamp, "Completed alignment")
 
         return (alignedChapters,true)

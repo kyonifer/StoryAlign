@@ -10,9 +10,14 @@ import Foundation
 
 extension URL {
     func relative(to base: URL) -> String {
-        let a = standardized.resolvingSymlinksInPath().pathComponents
-        let b = base.standardized.resolvingSymlinksInPath().pathComponents
-
+        let baseDir: URL = {
+            if base.hasDirectoryPath { return base }
+            if !base.pathExtension.isEmpty { return base.deletingLastPathComponent() }
+            return base
+        }()
+        let a = standardizedFileURL.resolvingSymlinksInPath().pathComponents
+        let b = baseDir.standardizedFileURL.resolvingSymlinksInPath().pathComponents
+        
         var i = 0
         while i < a.count && i < b.count {
             if a[i] != b[i] {

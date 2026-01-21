@@ -16,6 +16,8 @@ struct TestConfig : Codable {
     let beamSize:Int?
     let expectedSha256:String
     let granularity:Granularity
+    let startChapter:String?
+    let endChapter:String?
 }
 
 struct TestBookInfo : Codable {
@@ -56,7 +58,7 @@ extension FullBookTester {
         
         let sessionDir:String? = nil
         let audioLoaderType:AudioLoaderType = .avfoundation
-        let sessionConfig = try SessionConfig(sessionDir: sessionDir, modelFile: model, runStage: nil, logger:logger, audioLoaderType: audioLoaderType, progressUpdater: progressUpdater, reportType: .full, granularity: testConfig.granularity)
+        let sessionConfig = try SessionConfig(sessionDir: sessionDir, modelFile: model, runStage: nil, logger:logger, audioLoaderType: audioLoaderType, progressUpdater: progressUpdater, reportType: .full, startChapter:testConfig.startChapter, endChapter:testConfig.endChapter, granularity: testConfig.granularity)
         return sessionConfig
     }
     
@@ -223,5 +225,19 @@ extension TestFullBooks {
     }
     func testDragonsteelPrime() async throws {
         try await runTest(for: "DragonsteelPrime")
+    }
+}
+
+
+class TestEpub2Books: XCTestCase, FullBookTester {
+    let testBookDir = "\(SRCROOT)/Tests/TestBooks/epub2"
+
+    override func setUp() {
+        super.setUp()
+        executionTimeAllowance = 60 * 60 * 2
+     }
+    
+    func testTheTimeMachine() async throws {
+        try await runTest(for: "The_Time_Machine")
     }
 }

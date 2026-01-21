@@ -123,10 +123,11 @@ struct StoryAlignMain {
 extension StoryAlignMain {
     static func validate(_ cli:StoryAlignArgs ) throws {
         let audioExtensions = ["m4b", "mp4" ]
+        let epubExtensions = ["epub", "epub2", "epub3"]
 
         if (cli.positionals ?? []).count != 2 {
             if let firstArg = cli.positionals?.first {
-                if firstArg.pathExtension == "epub" {
+                if !epubExtensions.contains( firstArg.pathExtension ) {
                     throw CliError( "Missing audiobook argument" )
                 }
                 else if audioExtensions.contains(firstArg.pathExtension) {
@@ -135,8 +136,8 @@ extension StoryAlignMain {
             }
             throw CliError( "Both ebook and audiobook must be specified on command line" )
         }
-        if cli.ebook.pathExtension != "epub" {
-            throw CliError( "Both ebooks in epub format with .epub extension allowed" )
+        if !epubExtensions.contains( cli.ebook.pathExtension ) {
+            throw CliError( "First argument must be in epub format with .epub extension" )
         }
         if !audioExtensions.contains(cli.audioBook.pathExtension ) {
             throw CliError( "Only audiobooks with the following extensions are allowed: \(audioExtensions.joined(separator: ", "))")
