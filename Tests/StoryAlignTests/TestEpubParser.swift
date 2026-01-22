@@ -104,7 +104,7 @@ class TestEpubParser: XCTestCase {
 
 extension TestEpubParser {
     func testChapterEntries() throws {
-        let url = Bundle.module.url(forResource: "Search_the_Sky_bare", withExtension: "epub")!
+        let url = Bundle.module.url(forResource: "Search_the_Sky.epub.bare", withExtension: "")!
         let result = try EpubParser.chapterEntries(from: url, logger: TestsLogger())
         let expected:[EpubChapterEntry] = [
             .init(manifestId: "titlepage.xhtml", navLabel: "Titlepage", spineItemIndex: 0, role: nil),
@@ -131,7 +131,7 @@ extension TestEpubParser {
     }
     
     func testEpub2ChapterEntries() throws {
-        let url = Bundle.module.url(forResource: "Romeo_and_Juliet_bare", withExtension: "epub")!
+        let url = Bundle.module.url(forResource: "Romeo_and_Juliet.epub.bare", withExtension: "")!
         let result = try EpubParser.chapterEntries(from: url, logger: TestsLogger())
         let expected: [EpubChapterEntry] = [
             .init(manifestId: "coverpage-wrapper", navLabel: "coverpage-wrapper", spineItemIndex: 0, role: .unlisted),
@@ -152,7 +152,7 @@ extension TestEpubParser {
 
 extension TestEpubParser {
     func testExcessiveLandmarks() throws {
-        let url = Bundle.module.url(forResource: "Isles_of_the_Emberdark_bare", withExtension: "epub")!
+        let url = Bundle.module.url(forResource: "Isles_of_the_Emberdark.epub.bare", withExtension: "")!
         let result = try EpubParser.chapterEntries(from: url, logger: TestsLogger())
         let expected: [EpubChapterEntry] = [
             .init(manifestId: "cover", navLabel: "cover", spineItemIndex: 0, role: .cover),

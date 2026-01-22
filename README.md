@@ -9,7 +9,7 @@ storyalign is based on the storyteller-platform project available here: https://
 ## Requirements
 
 - macOS on ARM (Apple Silicon)  
-- DRM-free EPUB 3  
+- DRM-free EPUB 
 - M4B audiobook format  
 
 
@@ -239,6 +239,10 @@ Usage is: mkExpected.sh \<book name (no extension)\>
 It's helpful to debug the tool by running the different stages. To accomplish that, an Xcode scheme is used for each separate run stage. The generate_schemes_for_book.sh tool is used to generate the schemes from a template. This is a lot easier than using the Xcode scheme editor to add arguments, environment, etc. for each scheme. Basically, you can set all of the arguments for all of the schemes with a simple command. The basename of the epub file and the audio file must match for the script to work.
 
 Usage is: generate_schemes_for_book.sh \<options\> \<epub file\>
+
+
+### smilcheck
+smilcheck is a tool that can be useful for checking the epub-3 media overlays used by these narrated books. It has been moved to a separate project at: https://codeberg.org/richwaters/smilcheck
 
 
 ## Contributing

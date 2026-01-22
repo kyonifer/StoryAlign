@@ -74,16 +74,5 @@ let package = Package(
         url: "https://codeberg.org/richwaters/whisper.cpp-static-binaries/releases/download/v1.8.2-static-xcframework/whisper-v1.8.2.xcframework.static.zip",
         checksum: "a8b3947d4b2b63d90fca71613aa0369180a68f80859318eacb66bc80b8daffe1"
         ),
-        
-        .executableTarget(
-            name: "smilcheck",
-            dependencies: [
-                "ZIPFoundation",
-                "SwiftSoup"
-            ],
-            path:"Sources/smilcheck",
-
-        ),
-        
     ]
 )
