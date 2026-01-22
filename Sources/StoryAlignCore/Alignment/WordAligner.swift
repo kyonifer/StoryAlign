@@ -1,8 +1,8 @@
 //
-//  WordAligner.swift
-//  StoryAlign
+// WordAligner.swift
 //
-//  Created by Rich Waters on 11/3/25.
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Rich Waters
 //
 
 import Foundation

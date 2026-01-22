@@ -265,7 +265,7 @@ public class AlignmentReportBuilder : SessionConfigurable {
         }
         return ChapterReport(
             chapterId: chapter.manifestItem.id,
-            chapterName: chapter.manifestItem.nameOrId,
+            chapterName: chapter.manifestItem.name,
             sentences: sentences
         )
     }
@@ -435,7 +435,7 @@ public class AlignmentReportBuilder : SessionConfigurable {
     lazy var missingChapterSentences:[ChapterSentences] = {
         let missingChapters = alignedChapters.filter { $0.isMissingChapter }
         let missingChapterSentences = missingChapters.map {
-            ChapterSentences(chapterName: $0.manifestItem.nameOrId, sentences: $0.manifestItem.xhtmlSentences)
+            ChapterSentences(chapterName: $0.manifestItem.name, sentences: $0.manifestItem.xhtmlSentences)
         }
         return missingChapterSentences
     }()

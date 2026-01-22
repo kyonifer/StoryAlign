@@ -178,6 +178,24 @@ extension String {
     }
 }
 
+public extension String {
+    func padRight(_ width: Int, with char: Character = " ") -> String {
+        if count >= width { return self }
+        return self + String(repeating: String(char), count: width - count)
+    }
+
+    func padLeft(_ width: Int, with char: Character = " ") -> String {
+        if count >= width { return self }
+        return String(repeating: String(char), count: width - count) + self
+    }
+
+    func truncated(_ maxWidth: Int) -> String {
+        if count <= maxWidth { return self }
+        guard maxWidth > 3 else { return String(prefix(maxWidth)) }
+        return String(prefix(maxWidth - 3)) + "..."
+    }
+}
+
 extension Substring {
     func trim() -> String {
         return trimmingCharacters(in: .whitespacesAndNewlines)
@@ -186,9 +204,73 @@ extension Substring {
     func collapseWhiteSpace() -> String {
         return replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
     }
-    
+}
 
-    
+extension String {
+    func appendingPathComponent(_ component: String, delimiter: String="/") -> String {
+        guard !component.isEmpty else {
+            return self
+        }
+
+        guard !self.isEmpty else {
+            return component
+        }
+
+        guard !delimiter.isEmpty else {
+            return self + component
+        }
+
+        if delimiter.count == 1, let d = delimiter.first {
+            var comp = component
+
+            if comp.first == d {
+                comp.removeFirst()
+            }
+
+            if self.last == d {
+                return self + comp
+            }
+
+            return self + delimiter + comp
+        }
+
+        if self.hasSuffix(delimiter) {
+            return self + component
+        }
+
+        return self + delimiter + component
+    }
+    func deletingLastPathComponent(delimiter: String="/") -> String {
+        guard !delimiter.isEmpty else {
+            return ""
+        }
+
+        let comps = self.components(separatedBy: delimiter)
+        guard comps.count > 0 else {
+            return ""
+        }
+
+        let trimmed = comps.dropLast()
+        return trimmed.joined(separator: delimiter)
+    }
+
+    func lastPathComponent(delimiter: String = "/") -> String {
+           guard !delimiter.isEmpty else {
+               return ""
+           }
+
+           var s = self
+           while s.hasSuffix(delimiter) {
+               s.removeLast(delimiter.count)
+           }
+
+           guard !s.isEmpty else {
+               return ""
+           }
+
+           let parts = s.components(separatedBy: delimiter)
+           return parts.last ?? ""
+       }
 }
 
 

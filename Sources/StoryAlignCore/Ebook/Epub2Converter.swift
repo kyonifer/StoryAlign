@@ -1,9 +1,10 @@
 //
-//  Epub2Adapter.swift
-//  StoryAlign
+// Epub2Adapter.swift
 //
-//  Created by Rich Waters on 1/15/26.
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Rich Waters
 //
+
 
 import Foundation
 import SwiftSoup
@@ -72,7 +73,7 @@ extension Epub2Converter {
         let lang = (epub.metaInfo.language ?? "en-US").trimmed().escapingXMLEntities()
 
         let tocLines = navToc(from: epub, title:title, indentLevel: 2)
-        let landmarkLines = navLandmarkLines(from: epub.guide, opfURL: epub.opfURL, navURL: epub.navUrl, indentLevel: 2)
+        let landmarkLines = navLandmarkLines(from: epub.guide, opfURL: epub.opfURL, navURL: epub.navURL, indentLevel: 2)
 
         let navXhtml = """
         <?xml version="1.0" encoding="UTF-8"?>
@@ -111,8 +112,8 @@ extension Epub2Converter {
         let closingLines = [
             "\(indent0)</nav>"
         ]
-        let ncxURL = epub.ncxURL ?? epub.navUrl
-        let itemLines = navTocLines(from: ncx.navPoints, ncxURL: ncxURL, navURL:epub.navUrl, indentLevel: indentLevel+1)
+        let ncxURL = epub.ncxURL ?? epub.navURL
+        let itemLines = navTocLines(from: ncx.navPoints, ncxURL: ncxURL, navURL:epub.navURL, indentLevel: indentLevel+1)
         if itemLines.isEmpty {
             return []
         }

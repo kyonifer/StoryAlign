@@ -1,9 +1,10 @@
 //
-//  AssetPaths.swift
-//  StoryAlign
+// AssetPaths.swift
 //
-//  Created by Rich Waters on 11/2/25.
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Rich Waters
 //
+
 
 
 struct AssetPaths {

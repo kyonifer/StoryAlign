@@ -1,7 +1,7 @@
 {
   "audioBookSource": "https://www.dragonsteelbooks.com/products/dragonsteel-prime-ebook",
   "epubSource": "https://www.dragonsteelbooks.com/products/dragonsteel-prime-ebook - for Kobo version",
-  "epubSha256": "214a547e1f1a0efb418d70d9ad942fcd4db34858f6fa40b616f5c1dec01bcdca",
+  "epubSha256": "e8afe2653df7e25750347febc9182a9257a0590de8d0b9d078217769541c2b9b",
   "testConfigs": [
     {
       "modelName": "ggml-tiny.en.bin",

@@ -1,10 +1,9 @@
 //
-//  MediaOverlay.swift
-//  StoryAlign
+// MediaOverlay.swift
 //
-//  Created by Rich Waters on 10/17/25.
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Rich Waters
 //
-
 
 import Foundation
 

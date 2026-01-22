@@ -42,7 +42,7 @@ extension FullBookTester {
 
 extension FullBookTester {
     
-    func buildSessionConfig( with testConfig:TestConfig ) throws -> SessionConfig {
+    func buildSessionConfig( with testConfig:TestConfig, epubPath:String ) throws -> SessionConfig {
         let model =  {
             let modelName = testConfig.modelName
             if modelName.first == "/" {
@@ -56,9 +56,12 @@ extension FullBookTester {
         let logger =  CliLogger(minimumLevel: .warn)
         let progressUpdater = CliProgressUpdater()
         
+        let args = StoryAlignArgs( startChapter: testConfig.startChapter, endChapter: testConfig.endChapter , positionals: [epubPath] )
+        let (startChapter, endChapter) = try StoryAlignChapterHelper.resolveStartAndEndIds(storyAlignArgs: args, logger: logger)
+        
         let sessionDir:String? = nil
         let audioLoaderType:AudioLoaderType = .avfoundation
-        let sessionConfig = try SessionConfig(sessionDir: sessionDir, modelFile: model, runStage: nil, logger:logger, audioLoaderType: audioLoaderType, progressUpdater: progressUpdater, reportType: .full, startChapter:testConfig.startChapter, endChapter:testConfig.endChapter, granularity: testConfig.granularity)
+        let sessionConfig = try SessionConfig(sessionDir: sessionDir, modelFile: model, runStage: nil, logger:logger, audioLoaderType: audioLoaderType, progressUpdater: progressUpdater, reportType: .full, startChapter:startChapter, endChapter:endChapter, granularity: testConfig.granularity)
         return sessionConfig
     }
     
@@ -74,15 +77,14 @@ extension FullBookTester {
 
     
     func runTest( for bookName:String, testInfo:TestBookInfo, testConfig:TestConfig) async throws {
-        
-        let sessionConfig = try buildSessionConfig( with: testConfig)
+        let epubPath = URL(fileURLWithPath: "\(testBookDir)/\(bookName)/\(bookName).epub")
+        let sessionConfig = try buildSessionConfig( with: testConfig, epubPath: epubPath.path())
         
         let shortModelName = testConfig.modelName.replacingOccurrences(of: ".bin", with: "").replacingOccurrences(of: "ggml-", with: "")
         let granSfx = sessionConfig.granularity == .sentence ? "" : "_\(sessionConfig.granularity!.rawValue)"
         let sfx = "_narrated_\(shortModelName)\(granSfx)"
 
         let fm = FileManager.default
-        let epubPath = URL(fileURLWithPath: "\(testBookDir)/\(bookName)/\(bookName).epub")
         if !fm.fileExists(atPath: epubPath.path()) {
             if let epubURL = testInfo.epubURL {
                 print( "Downloading test epub from: \(epubURL)" )
@@ -126,7 +128,7 @@ extension FullBookTester {
         
         let expectedRptFile = expectedPath.appendingPathComponent("\(bookName)\(sfx).json")
         let expectedRpt = try JSONDecoder().decode(AlignmentReport.self, from: Data(contentsOf: expectedRptFile))
-        let storyAligner = StoryAligner(sessionConfig: sessionConfig)
+        let storyAligner = CliStoryAligner(sessionConfig: sessionConfig)
         let rpt = try await storyAligner.alignStory(epubPath: epubPath.path(), audioPath: audioPath.path(), outputURL: outPath)!
         
         try runEpubCheck(outPath)

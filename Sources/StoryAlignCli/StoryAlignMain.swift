@@ -56,11 +56,20 @@ struct StoryAlignMain {
     
     static func runCli() async throws {
         let storyAlignArgs:StoryAlignArgs = try CliArgsParser().parse()
+        
         try self.validate( storyAlignArgs )
+        let logger = CliLogger(minimumLevel: storyAlignArgs.logLevel ?? .warn )
+
+        if storyAlignArgs.listChapters ?? false {
+            let txt = try StoryAlignChapterHelper.chapterListText(epubPath:storyAlignArgs.ebook, logger: logger)
+            print( txt )
+            return
+        }
         
         let whisperModel = try resolveWhisperModel(storyAlignArgs: storyAlignArgs)
-        let logger = CliLogger(minimumLevel: storyAlignArgs.logLevel ?? .warn )
         let progressUpdater = (storyAlignArgs.noProgress ?? false) ? nil : CliProgressUpdater()
+        
+        let (startManifestItemId, endManifestItemId) = try StoryAlignChapterHelper.resolveStartAndEndIds(storyAlignArgs: storyAlignArgs, logger: logger)
         
         let sessionConfig = try SessionConfig(
             sessionDir: storyAlignArgs.sessionDir,
@@ -75,15 +84,15 @@ struct StoryAlignMain {
             whisperBeamSize: storyAlignArgs.whisperBeamSize,
             whisperDtw: storyAlignArgs.whisperDtw,
             reportType: storyAlignArgs.reportType ?? .none,
-            startChapter: storyAlignArgs.startChapter,
-            endChapter: storyAlignArgs.endChapter,
+            startChapter: startManifestItemId,
+            endChapter: endManifestItemId,
             granularity: storyAlignArgs.granularity ?? .sentence
         )
         defer {
             sessionConfig.cleanup()
         }
         
-        let storyAligner = StoryAligner(sessionConfig: sessionConfig)
+        let storyAligner = CliStoryAligner(sessionConfig: sessionConfig)
         guard let rpt = try await storyAligner.alignStory(epubPath: storyAlignArgs.ebook, audioPath: storyAlignArgs.audioBook, outputURL: storyAlignArgs.outputURL) else {
             return
         }
@@ -124,8 +133,10 @@ extension StoryAlignMain {
     static func validate(_ cli:StoryAlignArgs ) throws {
         let audioExtensions = ["m4b", "mp4" ]
         let epubExtensions = ["epub", "epub2", "epub3"]
+        let fileMgr = FileManager.default
+        let listChapters = cli.listChapters ?? false
 
-        if (cli.positionals ?? []).count != 2 {
+        if !listChapters && (cli.positionals ?? []).count != 2 {
             if let firstArg = cli.positionals?.first {
                 if !epubExtensions.contains( firstArg.pathExtension ) {
                     throw CliError( "Missing audiobook argument" )
@@ -139,28 +150,33 @@ extension StoryAlignMain {
         if !epubExtensions.contains( cli.ebook.pathExtension ) {
             throw CliError( "First argument must be in epub format with .epub extension" )
         }
+        if !fileMgr.fileExists(atPath: cli.ebook ) {
+            throw CliError("Ebook not found at: \(cli.ebook)")
+        }
+        if listChapters {
+            if CommandLine.arguments.count > 3 {
+                throw CliError("--list-chapters should be called a single epub argument and no other flags or options")
+            }
+            return
+        }
+        
         if !audioExtensions.contains(cli.audioBook.pathExtension ) {
             throw CliError( "Only audiobooks with the following extensions are allowed: \(audioExtensions.joined(separator: ", "))")
         }
         
-        let fileMgr = FileManager.default
-        if !fileMgr.fileExists(atPath: cli.ebook ) {
-            throw CliError("Ebook not found at: \(cli.ebook)")
-        }
         if !fileMgr.fileExists(atPath: cli.audioBook) {
             throw CliError("Audiobook not found at: \(cli.audioBook)" )
         }
         
-        let fm = FileManager.default
-        if fm.fileExists(atPath: cli.outputURL.path) {
+        if fileMgr.fileExists(atPath: cli.outputURL.path) {
             if !getYesNoResponse(prompt: "Output file exists: \(cli.outputURL.path)\n\nOverwrite? (Y/N)") {
                 throw CliError( "Refusing to overwrite existing output file \(cli.outputURL.path())." )
             }
-            try? fm.removeItem(at: cli.outputURL)
+            try? fileMgr.removeItem(at: cli.outputURL)
         }
         
         try "test".write(to: cli.outputURL, atomically: true, encoding: .utf8)
-        try fm.removeItem(at: cli.outputURL)
+        try fileMgr.removeItem(at: cli.outputURL)
         
         if cli.runStage != nil {
             if cli.sessionDir == nil {
@@ -299,3 +315,4 @@ extension StoryAlignMain {
         return resp.lowercased() == "y"
     }
 }
+

@@ -33,8 +33,8 @@ public final class SessionConfig : Sendable {
     public let whisperBeamSize:Int
     public let whisperDtw:Bool
     public let reportType:ReportType
-    public let startChapter:String?
-    public let endChapter:String?
+    public let startManifestItemId:String?
+    public let endManifestItemId:String?
     public let granularity:Granularity?
 
     var modelName:String {
@@ -68,8 +68,8 @@ public final class SessionConfig : Sendable {
         self.version = version
         self.whisperDtw = whisperDtw ?? false
         self.reportType = reportType
-        self.startChapter = startChapter
-        self.endChapter = endChapter
+        self.startManifestItemId = startChapter
+        self.endManifestItemId = endChapter
         self.granularity = granularity
         
         self.whisperBeamSize = {

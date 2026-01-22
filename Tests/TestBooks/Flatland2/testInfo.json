@@ -1,7 +1,7 @@
 {
   "audioBookURL": "https://archive.org/download/flatland_version_2_1901_librivox/Flatland2_librivox.m4b",
   "epubURL": "https://standardebooks.org/ebooks/edwin-a-abbott/flatland/downloads/edwin-a-abbott_flatland_advanced.epub?source=download",
-  "epubSha256": "827cadb8e64784202d715ffe5da1de57181c3d9a3afcc36e01f5ccc9b23c943c",
+  "epubSha256": "ca39769cc8a3499ab188566e4dc29adcac251d0d69985fd145294de33017dd78",
   "testConfigs": [
     {
       "modelName": "ggml-tiny.en.bin",

@@ -1,5 +1,5 @@
 //
-// StoryAligner.swift
+// CliStoryAligner.swift
 //
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025 Rich Waters
@@ -9,7 +9,7 @@ import Foundation
 import ZIPFoundation
 import StoryAlignCore
 
-struct StoryAligner {
+struct CliStoryAligner {
     let sessionConfig:SessionConfig
     var logger:Logger { sessionConfig.logger }
 
@@ -107,7 +107,7 @@ struct StoryAligner {
 }
 
 
-private extension StoryAligner {
+private extension CliStoryAligner {
     
     private func loadOrParseEBook( from url:URL, persistedState: PersistedStoryAlignState?) async throws -> (epub:EpubDocument, didRun:Bool) {
         if sessionConfig.runStage != .epub {
@@ -165,7 +165,7 @@ private extension StoryAligner {
 }
 
 
-private extension StoryAligner {
+private extension CliStoryAligner {
     func persistIfApplicable( stageRunTimes:[ProcessingStage:Range<TimeInterval>], eBook:EpubDocument?, audioBook:AudioBook? = nil , transcriptions:[RawTranscription]? = nil, alignedChapters:[AlignedChapter]? = nil, xmlFileUpdateCompleted:Bool? = nil, exportCompleted:Bool? = nil ) throws {
         if sessionConfig.runStage == .all {
             return

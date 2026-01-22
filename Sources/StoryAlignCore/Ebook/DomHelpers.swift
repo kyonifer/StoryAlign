@@ -1,8 +1,8 @@
 //
-//  DomHelpers.swift
-//  StoryAlign
+// DomHelpers.swift
 //
-//  Created by Rich Waters on 1/18/26.
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Rich Waters
 //
 
 import Foundation

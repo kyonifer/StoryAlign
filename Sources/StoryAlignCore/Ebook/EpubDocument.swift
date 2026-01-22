@@ -10,6 +10,7 @@ import Foundation
 
 struct EpubMediaTypes {
     static let xhtmlXml = "application/xhtml+xml"
+    static let ncxXml = "application/x-dtbncx+xml"
     
     static let mediaTypeForExtension: [String: String] = [
         "xhtml": xhtmlXml,
@@ -60,9 +61,9 @@ public struct EpubDocument : Codable, Sendable {
     let guide:[EpubGuideItem]
     public let manifest: [EpubManifestItem]
     let spine:EpubSpine
-    var nav:EpubNav? = nil
-    var ncx:Epub2Ncx? = nil
-    var resources:[URL]
+    let nav:EpubNav?
+    let ncx:Epub2Ncx?
+    let resources:[URL]
 
     public var isEpub2:Bool { metaInfo.isEpub2 }
     
@@ -70,7 +71,7 @@ public struct EpubDocument : Codable, Sendable {
         return unzippedURL.appendingPathComponent(opfPath)
     }
 
-    init(opfPath:String, opfXmlData: Data, metaInfo: EpubMetaInfo, unzippedURL: URL, guide: [EpubGuideItem], manifest: [EpubManifestItem], spine: EpubSpine, nav:EpubNav?, ncx:Epub2Ncx?, resources:[URL] ) throws {
+    init(opfPath:String, opfXmlData: Data, metaInfo: EpubMetaInfo, unzippedURL: URL, guide: [EpubGuideItem], manifest: [EpubManifestItem], spine: EpubSpine, nav:EpubNav? = nil, ncx:Epub2Ncx? = nil, resources:[URL] ) throws {
         self.opfPath = opfPath
         self.opfXmlData = opfXmlData
         self.metaInfo = metaInfo
@@ -87,10 +88,10 @@ public struct EpubDocument : Codable, Sendable {
         guard let ncx else {
             return nil
         }
-        return opfURL.deletingLastPathComponent().appendingPathComponent(ncx.ncxHref)
+        return opfURL.deletingLastPathComponent().appendingPathComponent(ncx.tocFileHref)
     }
-    public var navUrl: URL {
-        let href = nav?.href ?? AssetPaths.nav
+    public var navURL: URL {
+        let href = nav?.tocFileHref ?? AssetPaths.nav
         return opfURL.deletingLastPathComponent().appendingPathComponent(href)
     }
 }
@@ -112,7 +113,7 @@ public struct EpubManifestItem : Codable, Sendable {
     let xmlData:Data?
     let hasScript:Bool?
     var xhtmlSentences:[String]
-    public let name:String?
+    public let name:String
     let filePath:URL?
 
     var startTxt:String {
@@ -129,9 +130,9 @@ public struct EpubManifestItem : Codable, Sendable {
         return String(data:xmlData, encoding:.utf8) ?? ""
     }
     
-    public var nameOrId : String {
-        name ?? id
-    }
+   // public var nameOrId : String {
+   //     name ?? id
+    //}
 }
 
 struct EpubGuideItem : Codable {
@@ -150,35 +151,31 @@ extension [EpubGuideItem] {
 struct EpubSpine : Codable {
     let toc:String
     let items:[EpubSpineItem]
+    private let itemsByIdref: [String: EpubSpineItem]
     
+    public init(toc: String, items: [EpubSpineItem]) {
+        self.toc = toc
+        self.items = items
+        self.itemsByIdref = Dictionary(uniqueKeysWithValues: items.map { ($0.idref, $0) })
+    }
+
     func contains( manifestItemId:String ) -> Bool {
-        return items.first { $0.idref == manifestItemId } != nil
+        return itemsByIdref[manifestItemId] != nil
+    }
+
+    public func item(forIdRef idref: String) -> EpubSpineItem? {
+        itemsByIdref[idref]
+    }
+    
+    public func index(forIdRef idref: String) -> Int? {
+        itemsByIdref[idref]?.index
     }
 }
+
 struct EpubSpineItem : Codable {
     let idref:String
     let id:String?
     let index:Int
-}
-
-struct EpubTocEntry:Codable {
-    var href:String
-    var title:String
-}
-
-struct EpubNav : Codable {
-    var href:String = ""
-    var bodymatterHrefs:[String] = []
-    var backmatterHrefs:[String] = []
-    var hasScript = false
-
-    var toc:[EpubTocEntry] = []
-    
-    var tocDict:[String:String] {
-        toc.reduce(into: [:]) { result, entry in
-            result[entry.href] = entry.title
-        }
-    }
 }
 
 struct EpubMetaInfo : Codable {
@@ -200,4 +197,138 @@ struct EpubMetaInfo : Codable {
 
 struct EpubContainer {
     var opfPath: String = ""
+}
+
+
+struct EpubTocEntry:Codable {
+    let href:String
+    let title:String
+}
+
+struct EpubLandmark : Codable, Sendable {
+    let href:String
+    let role:EpubChapterRole
+}
+extension [EpubLandmark] {
+    var bodymatterHrefs:[String] {
+        self.filter { $0.role == .bodymatter}.map { $0.href }
+    }
+    var backmatterHrefs:[String] {
+        self.filter { $0.role == .backmatter}.map { $0.href }
+    }
+    func roles(for href:String) -> [EpubChapterRole] {
+        return self.filter { $0.href == href }.map { $0.role }
+    }
+}
+
+
+protocol EpubNavOrNcx {
+    var toc:[EpubTocEntry] { get }
+    var tocFileHref:String { get }
+    var tocDict:[String:String] { get }
+    var landmarks:[EpubLandmark] { get }
+}
+
+extension EpubNavOrNcx {
+
+    func title( for itemHref: String ) -> String? {
+        if let name = tocDict[itemHref] {
+            return name
+        }
+        if itemHref.deletingLastPathComponent() == self.tocFileHref.deletingLastPathComponent() {
+            let itemLast = itemHref.lastPathComponent()
+            if let name = tocDict[itemLast] {
+                return name
+            }
+            if let name = tocDict[itemLast.removingFragment()] {
+                return name
+            }
+        }
+        return nil
+    }
+    
+    func role(for itemHref:String ) -> EpubChapterRole? {
+        return landmarks.roles(for: itemHref).first
+    }
+    
+    static func buildTocDict( toc:[EpubTocEntry]) -> [String:String] {
+        return toc.reduce(into: [:]) { result, entry in
+            result[entry.href] = entry.title
+            let fraglessHref = entry.href.removingFragment()
+            guard fraglessHref != entry.href else {
+                return
+            }
+            guard result[fraglessHref] == nil else {
+                return
+            }
+            result[fraglessHref] = entry.title
+        }
+    }
+}
+
+struct EpubNav : EpubNavOrNcx, Codable, Sendable {
+    let tocFileHref:String
+    let landmarks: [EpubLandmark]
+    let toc:[EpubTocEntry]
+    let tocDict:[String:String]
+    
+    init(tocFileHref: String, landmarks:[EpubLandmark], toc: [EpubTocEntry] ) {
+        self.tocFileHref = tocFileHref
+        self.landmarks = landmarks
+        self.toc = toc
+        self.tocDict = Self.buildTocDict(toc: toc)
+    }
+}
+
+
+public struct Epub2Ncx : EpubNavOrNcx, Codable, Sendable {
+    let docTitle: String
+    let navPoints: [NcxNavPoint]
+    let tocFileHref: String
+    let ncxId: String
+    let toc:[EpubTocEntry]
+    let tocDict: [String : String]
+    var landmarks: [EpubLandmark] { [] }
+
+    init(docTitle: String, navPoints: [NcxNavPoint], tocFileHref: String, ncxId: String ) {
+        self.docTitle = docTitle
+        self.navPoints = navPoints
+        self.tocFileHref = tocFileHref
+        self.ncxId = ncxId
+        
+        self.toc =  navPoints.compactMap { navPoint in
+            guard let src = navPoint.src else { return nil }
+            return EpubTocEntry(href: src , title: navPoint.label)
+        }
+        self.tocDict = Self.buildTocDict(toc: toc)
+    }
+}
+
+public struct NcxNavPoint : Codable, Sendable {
+    public var label: String
+    public var src: String?
+    public var children: [NcxNavPoint]
+    public init(label: String = "", src: String? = nil, children: [NcxNavPoint] = []) {
+        self.label = label
+        self.src = src
+        self.children = children
+    }
+}
+
+public enum EpubChapterRole : String, CaseIterable, Codable, Sendable {
+    case frontmatter
+    case bodymatter
+    case backmatter
+    case cover
+    case titlepage
+    case copyrightpage = "copyright-page"
+    case toc
+    case unlisted // Not found in nav.xhtml, but in spine
+}
+
+public struct EpubChapterEntry:Equatable {
+    public let manifestId: String
+    public let navLabel: String
+    public let spineItemIndex: Int
+    public let role:EpubChapterRole?
 }

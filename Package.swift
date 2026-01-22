@@ -52,6 +52,9 @@ let package = Package(
             dependencies: [
                 "StoryAlignCore"
             ],
+            resources: [
+                .process("Resources"),
+            ],
         ),
         .testTarget(
             name: "StoryAlignCliTests",

@@ -102,69 +102,8 @@ public struct Aligner : SessionConfigurable, Sendable {
         logger.log(.debug, "Transcription timeline Hasdups \(fullTranscription.wordTimeline.hasDuplicateConsecutiveSpans())" )
         logger.log(.debug, "Transcription timeline hasOverlaps \(fullTranscription.wordTimeline.hasOverlaps)" )
         
-        let bodyMatterHrefs = (ebook.nav?.bodymatterHrefs ?? []).map { $0.hrefWithoutFragment }
-        let backMatterHrefs = (ebook.nav?.backmatterHrefs ?? []).map { $0.hrefWithoutFragment }
-        
-        let sortedManifest = ebook.spineOrderedManifest
-        let startManifestItem:EpubManifestItem? = {
-            guard let startChapter = sessionConfig.startChapter else {
-                return nil
-            }
-            let retItem = sortedManifest.first { $0.nameOrId == startChapter }
-            if retItem == nil {
-                logger.log( .warn, "Couldn't find start chapter:\(startChapter)" )
-            }
-            return retItem
-        }()
-        let endManifestItem:EpubManifestItem? = {
-            guard let endChapter = sessionConfig.endChapter else {
-                return nil
-            }
-            let  retItem = sortedManifest.first { $0.nameOrId == endChapter }
-            if retItem == nil {
-                logger.log( .warn, "Couldn't find end chapter:\(endChapter)" )
-            }
-            return retItem
-        }()
-        
-        
-        var inBodyMatter = bodyMatterHrefs.isEmpty && startManifestItem == nil
 
-        let navDir = URL(filePath: ebook.nav?.href ?? "").deletingLastPathComponent().path()
-        var manifestItems = sortedManifest.filter { manifestItem in
-            let relPath = {
-                let manifestHrefUrl = URL(filePath:manifestItem.href)
-                guard manifestHrefUrl.deletingLastPathComponent().path() == navDir else {
-                    return ""
-                }
-                return manifestHrefUrl.lastPathComponent
-            }()
-
-            if let endManifestItem {
-                if manifestItem.nameOrId == endManifestItem.nameOrId {
-                    inBodyMatter = false
-                }
-            }
-            else {
-                if backMatterHrefs.contains(manifestItem.href) || backMatterHrefs.contains(relPath) {
-                    inBodyMatter = false
-                }
-            }
-            if let startManifestItem {
-                if manifestItem.nameOrId == startManifestItem.nameOrId {
-                    inBodyMatter = true
-                }
-            }
-            else if bodyMatterHrefs.contains(manifestItem.href) || bodyMatterHrefs.contains(relPath) {
-                inBodyMatter = true
-            }
-            return inBodyMatter
-        }
-        if manifestItems.isEmpty && !bodyMatterHrefs.isEmpty && !inBodyMatter {
-            logger.log(.warn, "Couldn't find bodymatter: \(bodyMatterHrefs.first!)")
-            manifestItems = sortedManifest
-        }
-        
+        let manifestItems = try selectManifestItemsToAlign(in: ebook )
         //manifestItems = manifestItems.filter { $0.id == "c03" }
         
         let ebookSentenceCount = manifestItems.reduce(0) { $0 + ($1.xhtmlSentences.count) }
@@ -244,7 +183,7 @@ public struct Aligner : SessionConfigurable, Sendable {
             }
             
             //let normalizedChapterSentences = try normalize(sentences: Array(chapterSentences) )
-            let (alignedSentences, _, _ ) = try alignSentences( manifestItemName:alignedItem.manifestItem.nameOrId, chapterStartSentence: 0, xhtmlSentences: chapterSentences, transcription: fullTranscription, startingTransOffset: startTransOffset )
+            let (alignedSentences, _, _ ) = try alignSentences( manifestItemName:alignedItem.manifestItem.name, chapterStartSentence: 0, xhtmlSentences: chapterSentences, transcription: fullTranscription, startingTransOffset: startTransOffset )
             guard alignedSentences.isEmpty == false else {
                 return alignedItem
             }
@@ -267,7 +206,83 @@ public struct Aligner : SessionConfigurable, Sendable {
         }
         return refinedWordAlignedChapters
     }
+    
+    func selectManifestItemsToAlign( in epub:EpubDocument ) throws -> [EpubManifestItem] {
+        let bodyMatterHrefs = (epub.nav?.landmarks.bodymatterHrefs ?? []).map { $0.hrefWithoutFragment }
+        let backMatterHrefs = (epub.nav?.landmarks.backmatterHrefs ?? []).map { $0.hrefWithoutFragment }
+        
+        let sortedManifest = epub.spineOrderedManifest
+        let startManifestItem:EpubManifestItem? = {
+            guard let startManifestItemId = sessionConfig.startManifestItemId else {
+                return nil
+            }
+            let retItem = sortedManifest.first { $0.id == startManifestItemId }
+            if retItem == nil {
+                logger.log( .warn, "Couldn't find start chapter:\(startManifestItemId)" )
+            }
+            return retItem
+        }()
+        let endManifestItem:EpubManifestItem? = {
+            guard let endManifestItemId = sessionConfig.endManifestItemId else {
+                return nil
+            }
+            let  retItem = sortedManifest.first { $0.id == endManifestItemId }
+            if retItem == nil {
+                logger.log( .warn, "Couldn't find end chapter:\(endManifestItemId)" )
+            }
+            return retItem
+        }()
+        
+        
+        var inBodyMatter = bodyMatterHrefs.isEmpty && startManifestItem == nil
+        var foundExplicitEnd = false
+        let navDir = URL(filePath: epub.nav?.tocFileHref ?? "").deletingLastPathComponent().path()
+        var manifestItems = sortedManifest.filter { manifestItem in
+            if foundExplicitEnd {
+                return false
+            }
+            let relPath = {
+                let manifestHrefUrl = URL(filePath:manifestItem.href)
+                guard manifestHrefUrl.deletingLastPathComponent().path() == navDir else {
+                    return ""
+                }
+                return manifestHrefUrl.lastPathComponent
+            }()
+            
+            if let startManifestItem {
+                if manifestItem.id == startManifestItem.id {
+                    inBodyMatter = true
+                }
+            }
+            else if bodyMatterHrefs.contains(manifestItem.href) || bodyMatterHrefs.contains(relPath) {
+                inBodyMatter = true
+            }
+            
+            var include = inBodyMatter
 
+            if let endManifestItem {
+                if manifestItem.id == endManifestItem.id {
+                    // endManifestItem is inclusive so include it if in bodymatter
+                    inBodyMatter = false
+                    foundExplicitEnd = true
+                }
+            }
+            else {
+                if backMatterHrefs.contains(manifestItem.href) || backMatterHrefs.contains(relPath) {
+                    //backmatter is exclusive so don't include it
+                    include = false
+                    inBodyMatter = false
+                }
+            }
+
+            return include
+        }
+        if manifestItems.isEmpty && !bodyMatterHrefs.isEmpty && !inBodyMatter {
+            logger.log(.warn, "Couldn't find bodymatter: \(bodyMatterHrefs.first!)")
+            manifestItems = sortedManifest
+        }
+        return manifestItems
+    }
 }
 
 extension Aligner {
@@ -275,7 +290,7 @@ extension Aligner {
     //func align( manifestItem:EpubManifestItem, withTranscription transcription:Transcription, startsAfterOffset:Int, endsBeforeOffset:Int, transcriptionNGramIndex:NGramIndex? ) throws -> AlignedChapter? {
     func align( manifestItem:EpubManifestItem, withTranscription transcription:Transcription, usedOffsets:UsedOffets, transcriptionNGramIndex:NGramIndex? ) throws -> AlignedChapter? {
 
-        logger.log(.info, "Aligning \(manifestItem.nameOrId)")
+        logger.log(.info, "Aligning \(manifestItem.name)")
 
         let transcriptionTxt = transcription.transcription
         let normalizedXhtmlSentences = try normalize(sentences: manifestItem.xhtmlSentences)
@@ -313,7 +328,7 @@ extension Aligner {
         usedOffsets.markUsed(index: manifestItem.spineItemIndex, start: startTranscriptionOffset, end: 0)
 
         
-        let (alignedSentences, skippedSentences, endTranscriptionOffset ) = try alignSentences( manifestItemName:manifestItem.nameOrId, chapterStartSentence: startSentence, xhtmlSentences: manifestItem.xhtmlSentences, transcription: transcription, startingTransOffset: startTranscriptionOffset )
+        let (alignedSentences, skippedSentences, endTranscriptionOffset ) = try alignSentences( manifestItemName:manifestItem.name, chapterStartSentence: startSentence, xhtmlSentences: manifestItem.xhtmlSentences, transcription: transcription, startingTransOffset: startTranscriptionOffset )
 
         logger.log(.debug, "Found chapter starrt for \(manifestItem.id) at \(startTranscriptionOffset)")
         logger.log(.debug, "Found end for \(manifestItem.id) at \(endTranscriptionOffset)")
@@ -438,13 +453,13 @@ extension Aligner {
                 while i < alignedItems.count {
                     let nextItem = alignedItems[i]
                     if !nextItem.alignedSentences.isEmpty {
-                        return "Configuring start chapter to '\(nextItem.manifestItem.nameOrId)' might remove this warning."
+                        return "Configuring start chapter to '\(nextItem.manifestItem.name)' might remove this warning."
                     }
                     i += 1
                 }
                 return ""
             }()
-            logger.log( .warn, "Dropping misaligned chapter: \(alignedItem.manifestItem.nameOrId) \(startChapterMsg)".trimmed() )
+            logger.log( .warn, "Dropping misaligned chapter: \(alignedItem.manifestItem.name) \(startChapterMsg)".trimmed() )
             let nuSkipped = alignedItem.alignedSentences.map {
                 SkippedSentence(chapterSentence: $0.xhtmlSentence, chapterSentenceId: $0.sentenceId)
             }
@@ -1557,33 +1572,3 @@ extension Aligner {
         return (expandedSentences,rebuiltSentences)
     }
 }
-
-/*
-extension Aligner {
-    func exportTestJson( withAlignedSentences alignedSentences: [AlignedSentence], chapterSentences:[String], skippedSentences:[SkippedSentence], transcription:Transcription )  {
-        let startChapterSentenceId = max( 0 , skippedSentences.first!.chapterSentenceId - 5)
-        let endChapterSentenceId = min( skippedSentences.last!.chapterSentenceId + 5 , chapterSentences.count - 1 )
-        let chapterText = chapterSentences[startChapterSentenceId...endChapterSentenceId].joined(separator: " ")
-        
-        let firstAlignedSentence = alignedSentences.first { $0.sentenceId == startChapterSentenceId }
-        let lastAlignedSentence = alignedSentences.first { $0.sentenceId == endChapterSentenceId }
-        let startTimeStamp = firstAlignedSentence!.sentenceRange.timeStamps.first!
-        let endTimeStamp = lastAlignedSentence!.sentenceRange.timeStamps.last!
-        
-        let wordTimeLine = Array(transcription.wordTimeline[startTimeStamp.index...endTimeStamp.index])
-        
-        
-        let startOffset = startTimeStamp.startOffset
-        let endOffset = endTimeStamp.endOffset
-        let transcriptionText = transcription.transcription.safeSubstring(from: startOffset, to: endOffset)
-        
-        print( "Chapter Text: \(chapterText)\n\n")
-        print( "Transcription text: \(transcriptionText)\n\n")
-        
-
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted]
-        let encodedTimeLine = try! encoder.encode(wordTimeLine)
-        try! encodedTimeLine.write(to: URL(fileURLWithPath: "/tmp/timeline.json"))
-    }
-}*/

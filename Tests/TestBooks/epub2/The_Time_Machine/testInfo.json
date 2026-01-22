@@ -7,7 +7,7 @@
       "modelName": "ggml-tiny.en.bin",
       "granularity": "segment",
       "startChapter": "I. Introduction",
-      "endChapter": "THE FULL PROJECT GUTENBERG LICENSE",
+      "endChapter": "item19",
       "expectedSha256": "70567ab22a4a7fa311d6b8b9fd41a7422e1b06117c0ecea039f6d45de1cb6064"
     }
   ]

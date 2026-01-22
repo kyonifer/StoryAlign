@@ -1,5 +1,5 @@
 //
-//  WordNormalizer.swift
+// WordNormalizer.swift
 //
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025 Rich Waters

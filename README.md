@@ -36,9 +36,18 @@ On first run, it will prompt for confirmation to download necessary model files,
 That places the binary into the bin subdirectory. From there, you can cp ./bin/storyalign into a
 location in your PATH or run it in place.
 
+## Usage
 
-## Usage:
-  storyalign \[--outfile=\<file\>\] \[--granularity=(sentence|phrase|segment|group|word)\] \[--whisper-model=\<file\>\] \[--audio-loader=(avfoundation|ffmpeg)\] \[--log-level=(debug|info|timestamp|warn|error)\] \[--no-progress\] \[--throttle\] \[--start-chapter=\<chapter name\>\] \[--end-chapter=\<chapter name\>\] \[--report=(none|score|stats|full|json)\] \[--whisper-beam-size=\<number\>\] \[--whisper-dtw\] \[--session-dir=\<directory\>\] \[--stage=(epub|audio|transcribe|align|xml|export|report|all)\] \[--help\] \[--version\] \[--help-md\] \<ebook\> \<audiobook\>
+### Basic:
+  storyalign \<ebook\> \<audiobook\>
+
+### Full:
+  storyalign \[--outfile=\<file\>\] \[--granularity=(sentence|phrase|segment|group|word)\] \[--whisper-model=\<file\>\] \[--audio-loader=(avfoundation|ffmpeg)\] \[--log-level=(debug|info|timestamp|warn|error)\] \[--no-progress\] \[--throttle\] \[--start-chapter=\<chapter (name|id)\>\] \[--end-chapter=\<chapter (name|id)\>\] \[--report=(none|score|stats|full|json)\] \[--whisper-beam-size=\<number\>\] \[--whisper-dtw\] \[--session-dir=\<directory\>\] \[--stage=(epub|audio|transcribe|align|xml|export|report|all)\] \[--help\] \[--version\] \[--help-md\] \<ebook\> \<audiobook\>
+
+### Other:
+  storyalign --list-chapters \<ebook\>
+
+─────
 
 ### Arguments:
   \<ebook\>         The input ebook file (in .epub format)
@@ -75,12 +84,12 @@ location in your PATH or run it in place.
       installed in the same location as the specified .bin file.
 
 **--audio-loader**=(avfoundation|ffmpeg)
-      Selects the audio-loading engine. The default is 'avfoundation',
-      which uses Apple's builtin frameworks to load and decode audio. In
-      most cases this should work fine. The 'ffmpeg' option uses the
-      FFmpeg command-line utility to load and decode audio. This might be
-      helpful if you encounter issues with the default. To make use of
-      it, you must have ffmpeg installed on your system and in your path.
+      Selects the audio-loading engine. The default is 'avfoundation', which
+      uses Apple's built-in frameworks to load and decode audio. In most cases
+      this should work fine. The 'ffmpeg' option uses the FFmpeg command-line
+      utility to load and decode audio. This might be helpful if you encounter
+      issues with the default. To make use of it, you must have ffmpeg
+      installed on your system and in your PATH.
 
 **--log-level**=(debug|info|timestamp|warn|error)
       Set the level of logging output. Defaults to 'warn'. Set to 'error' to
@@ -92,25 +101,36 @@ location in your PATH or run it in place.
       Suppress progress updates.
 
 **--throttle**
-      By default, storyalign will use all of the resources the
-      operating system allows. That can end up working the
-      device pretty hard. Use this option to pare back on that. Aligning
-      the book will take longer, but it'll keep the fans off.
+      By default, storyalign will use all of the resources the operating
+      system allows. That can end up working the device pretty hard. Use this
+      option to pare back on that. Aligning the book will take longer, but
+      it'll keep the fans off.
 
-**--start-chapter**=\<chapter name\>
-      Specify the first chapter to align. This helps storyalign by
-      allowing it to skip over chapters like the table of contents,
-      forewords, etc. that are not in the audiobook. To some extent, this
-      the epub itself provides this information in the form of a 'bodymatter'
-      tag, but that is not always the case, and it often doesn't align with
-      the true start of the audiobook.
+**--list-chapters**
+      Display the chapters storyalign found in the EPUB, in reading order.
+      Each entry includes the chapter name and its stable id. Use these values
+      with --start-chapter and --end-chapter to limit alignment to the
+      audiobook content and skip front/back matter. This option expects a
+      single EPUB argument and does not accept any other options.
 
-**--end-chapter**=\<chapter name\>
-      Specify the end chapter of the book, where 'end' means the chapter after
-      the last chapter to align. This helps storyalign avoid attempting the
-      alignment of chapters like afterwords, acknowledgements, next reads,
-      etc. Some books provide a 'backmatter' tag that provides this type of
-      information, but others do not.
+**--start-chapter**=\<chapter (name|id)\>
+      Specify the first chapter to align. Run 'storyalign --list-chapters' to
+      view the chapter list. This improves performance and accuracy by letting
+      storyalign skip front matter (contents, foreword, etc.) that often isn’t
+      present in the audiobook. Some EPUBs declare this via the 'bodymatter'
+      landmark, but it’s sometimes missing or doesn't match the start of the
+      audiobook. Either the chapter name or id will work, but the id is
+      preferred to avoid collisions. Both are case-sensitive.
+
+**--end-chapter**=\<chapter (name|id)\>
+      Specify the last chapter to align. Run 'storyalign --list-chapters' to
+      view the chapter list. This lets storyalign stop before back matter
+      (afterword, acknowledgements, sample chapters, etc.) that often isn’t
+      present in the audiobook. Some EPUBs declare this via the 'backmatter'
+      landmark, but it’s frequently missing or doesn’t match the end of the
+      audiobook. Either the chapter name or id will work, but the id is
+      preferred to avoid collisions. Matching is case-sensitive.
+
 
 ─────
 
@@ -161,7 +181,7 @@ location in your PATH or run it in place.
 **--help-md**
       Show the help text in markdown format. This can then be pasted into the
       README.md.
-      
+
 
 ## Models & Transcriptions
 storyalign uses the 'whisper.cpp' for transcription of the audiobook. That project can be found at: https://github.com/ggml-org/whisper.cpp. By default, storyalign uses the tiny.en model which it downloads and installs under a .storyalign directory in the user's home folder. Other models can be downloaded from https://huggingface.co/ggerganov/whisper.cpp/tree/main. For best results, and to avoid a bunch of warnings, **the companion .mlmodelc.zip file should be downloaded and installed in the same directory as the .bin model**. 
