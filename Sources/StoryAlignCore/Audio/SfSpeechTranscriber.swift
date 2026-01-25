@@ -69,9 +69,7 @@ extension SfSpeechTranscriber {
         recognitionRequest.addsPunctuation = true
         recognitionRequest.shouldReportPartialResults = false
         //recognitionRequest.taskHint = .dictation
-        
-        let progressUpdater = sessionConfig.progressUpdater
-        
+                
         //var wordTimeLine:[WordTimeStamp] = []
         var segments:[TranscriptionSegment] = []
         var segIndex = 0
@@ -120,8 +118,7 @@ extension SfSpeechTranscriber {
                             let token = TranscriptionToken(text: word, start: start, end:end, voiceLen:-1, dtw:-1, timeConfidence: Double(seg.confidence), textConfidence: Double(seg.confidence))
                             return token
                         }
-                        progressUpdater?.updateProgress(for: .transcribe, msgPrefix: "Transcribing audio", increment: seg.duration, total: fullAudioDuration, unit: .seconds)
-                        //print( tokens )
+                        progressTracker.updateProgress(for: .transcribe, increment: seg.duration, total: fullAudioDuration )
                         return tokens
                     }()
                     segIndex += index

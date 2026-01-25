@@ -54,14 +54,15 @@ extension FullBookTester {
         }()
         
         let logger =  CliLogger(minimumLevel: .warn)
-        let progressUpdater = CliProgressUpdater()
+        let progressUpdater = CliProgressUpdater(kind: .workflow)
         
         let args = StoryAlignArgs( startChapter: testConfig.startChapter, endChapter: testConfig.endChapter , positionals: [epubPath] )
         let (startChapter, endChapter) = try StoryAlignChapterHelper.resolveStartAndEndIds(storyAlignArgs: args, logger: logger)
         
         let sessionDir:String? = nil
         let audioLoaderType:AudioLoaderType = .avfoundation
-        let sessionConfig = try SessionConfig(sessionDir: sessionDir, modelFile: model, runStage: nil, logger:logger, audioLoaderType: audioLoaderType, progressUpdater: progressUpdater, reportType: .full, startChapter:startChapter, endChapter:endChapter, granularity: testConfig.granularity)
+        let sessionConfig = try SessionConfig(sessionDir: sessionDir, modelFile: model, runStage: nil, logger:logger, audioLoaderType: audioLoaderType, reportType: .full, startChapter:startChapter, endChapter:endChapter, granularity: testConfig.granularity)
+        sessionConfig.addProgressListener(progressUpdater)
         return sessionConfig
     }
     
@@ -81,7 +82,7 @@ extension FullBookTester {
         let sessionConfig = try buildSessionConfig( with: testConfig, epubPath: epubPath.path())
         
         let shortModelName = testConfig.modelName.replacingOccurrences(of: ".bin", with: "").replacingOccurrences(of: "ggml-", with: "")
-        let granSfx = sessionConfig.granularity == .sentence ? "" : "_\(sessionConfig.granularity!.rawValue)"
+        let granSfx = sessionConfig.granularity == .sentence ? "" : "_\(sessionConfig.granularity.rawValue)"
         let sfx = "_narrated_\(shortModelName)\(granSfx)"
 
         let fm = FileManager.default
@@ -238,7 +239,7 @@ class TestEpub2Books: XCTestCase, FullBookTester {
         super.setUp()
         executionTimeAllowance = 60 * 60 * 2
      }
-    
+
     func testTheTimeMachine() async throws {
         try await runTest(for: "The_Time_Machine")
     }

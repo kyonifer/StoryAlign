@@ -3,6 +3,7 @@
 //
 // SPDX-License-Identifier: MIT
 //
+// Copyright (c) 2023 Shane Friedman
 // Copyright (c) 2025 Rich Waters
 //
 
@@ -53,12 +54,14 @@ extension EpubXmlUpdater {
         let total = alignedChapters.count
         let totalBytes = alignedChapters.reduce(0) { $0 + $1.manifestItem.xmlText.count }
         
+        progressTracker.updateProgress(for: .xml, event:.start, total: totalBytes )
+        
         let nThreads = sessionConfig.throttle ? 1 : 0
         let _ = try await alignedChapters.enumerated().asyncCompactMap(concurrency: nThreads) { (index,chapter) -> (URL, String)? in
             let manifestItem = chapter.manifestItem
             
             defer {
-                sessionConfig.progressUpdater?.updateProgress(for: .xml, msgPrefix: "Tagging", increment: manifestItem.xmlText.count, total: totalBytes, unit:.bytes)
+                progressTracker.updateProgress(for: .xml, increment: manifestItem.xmlText.count, item:chapter.manifestItem.name)
             }
             
             guard let filePath = manifestItem.filePath else {
@@ -75,6 +78,7 @@ extension EpubXmlUpdater {
             logger.log( .info, "\(manifestItem.id) update complete. ( \(index)/\(total) )")
             return( filePath, nuText)
         }
+        sessionConfig.progressTracker.updateProgress(for: .xml, event:.end )
     }
 
     func createMediaOverlays(for epub: EpubDocument, alignedChapters: [AlignedChapter]) throws -> [MediaOverlay] {
@@ -87,7 +91,7 @@ extension EpubXmlUpdater {
                 return nil
             }
             
-            let alignedUnits = sessionConfig.granularity!.useWordTokenizer ? alignedChapter.alignedWords : alignedChapter.alignedSentences
+            let alignedUnits = sessionConfig.granularity.useWordTokenizer ? alignedChapter.alignedWords : alignedChapter.alignedSentences
             
             let validSentenceRanges:[SentenceRange] = alignedUnits.compactMap {
                 if $0.sentenceRange.duration == 0 {

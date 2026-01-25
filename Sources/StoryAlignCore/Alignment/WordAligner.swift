@@ -55,13 +55,13 @@ struct WordAligner : SessionConfigurable {
 extension WordAligner {
     func alignWords( in alignedChapters: [AlignedChapter] ) async -> [AlignedChapter] {
         let totalWordCount = alignedChapters.reduce(0) { $0 + $1.alignedSentencesWordCount }
-        sessionConfig.progressUpdater?.resetProgress(for: .align)
-        progressUpdate(0, totalWordCount: totalWordCount)
+        progressUpdate(0, totalWordCount: totalWordCount, event:.start)
         
         let nThreads = sessionConfig.throttle ? 1 : 0
         let wordChapters:[AlignedChapter] = await alignedChapters.asyncMap(concurrency: nThreads) {
             alignWords(inChapter: $0)
         }
+        progressUpdate(0, event: .end)
         return wordChapters
     }
     
@@ -81,8 +81,8 @@ extension WordAligner {
         return alignedChapter
     }
     
-    func progressUpdate(_ incr:Int, totalWordCount:Int? = nil ) {
-        sessionConfig.progressUpdater?.updateProgress(for: .align, msgPrefix: "Aligning", increment: incr, total: totalWordCount, unit: .words)
+    func progressUpdate(_ incr:Int, totalWordCount:Int? = nil, event:ProgressStageEvent = .update ) {
+        sessionConfig.progressTracker.updateProgress(for: .alignWords, event:event, increment: incr, total: totalWordCount)
     }
 }
 

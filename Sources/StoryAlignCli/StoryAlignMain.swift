@@ -67,7 +67,6 @@ struct StoryAlignMain {
         }
         
         let whisperModel = try resolveWhisperModel(storyAlignArgs: storyAlignArgs)
-        let progressUpdater = (storyAlignArgs.noProgress ?? false) ? nil : CliProgressUpdater()
         
         let (startManifestItemId, endManifestItemId) = try StoryAlignChapterHelper.resolveStartAndEndIds(storyAlignArgs: storyAlignArgs, logger: logger)
         
@@ -78,7 +77,6 @@ struct StoryAlignMain {
             logger:logger,
             audioLoaderType: storyAlignArgs.audioLoader ?? .avfoundation,
             throttle: storyAlignArgs.throttle ?? false,
-            progressUpdater: progressUpdater,
             toolName: toolName,
             version: StoryAlignVersion().shortVersionStr,
             whisperBeamSize: storyAlignArgs.whisperBeamSize,
@@ -93,6 +91,15 @@ struct StoryAlignMain {
         }
         
         let storyAligner = CliStoryAligner(sessionConfig: sessionConfig)
+        
+        if storyAlignArgs.noProgress ?? false {
+            logger.log( .warn , "'--no-progress' is deprecated. Please use '--progress=none'.")
+        }
+        else {
+            let progressKind = storyAlignArgs.progressKind ?? .detailed
+            sessionConfig.addProgressListener(CliProgressUpdater(kind:progressKind))
+        }
+
         guard let rpt = try await storyAligner.alignStory(epubPath: storyAlignArgs.ebook, audioPath: storyAlignArgs.audioBook, outputURL: storyAlignArgs.outputURL) else {
             return
         }

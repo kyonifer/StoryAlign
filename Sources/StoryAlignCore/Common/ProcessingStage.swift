@@ -50,25 +50,6 @@ public enum ProcessingStage: String, Codable, OrderedCaseIterable, CodingKeyRepr
         .all
     ]
 
-    public var percentOfTotal: Double {
-        switch self {
-            case .epub:
-                return 1.0
-            case .audio:
-                return 1.0
-            case .transcribe:
-                return 70.0
-            case .align:
-                return 22.0
-            case .xml:
-                return 2.0
-            case .export:
-                return 4.0
-            case .report:
-                return 0.0
-            case .all:
-                return 100.0
-        }
-    }
+
 }
 

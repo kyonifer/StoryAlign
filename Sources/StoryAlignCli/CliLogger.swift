@@ -20,9 +20,7 @@ struct CliLogger : Logger  {
         let location = "\(fileName(from: file)):\(line)"
         let prefix = "[\(level.rawValue.uppercased())] \(timestamp)"
         let s = String(repeating: " ", count: indentLevel * 8 )
-        let newLine=(level == .timestamp) ? "\n" : ""
-        
-
+        let newLine=(level == .timestamp || level >= .warn) ? "\n" : ""
         let msg = "\(newLine)\(s)\(prefix)\(message())  (\(location))\n"
         FileHandle.standardError.write(msg.data(using: .utf8) ?? Data())
     }

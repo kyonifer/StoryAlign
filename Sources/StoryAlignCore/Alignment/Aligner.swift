@@ -83,6 +83,10 @@ public struct Aligner : SessionConfigurable, Sendable {
     
     public func align( ebook:EpubDocument, audioBook:AudioBook, rawTranscriptions:[RawTranscription] ) async throws -> [AlignedChapter] {
         
+        let manifestItems = try selectManifestItemsToAlign(in: ebook )
+        let ebookSentenceCount = manifestItems.reduce(0) { $0 + ($1.xhtmlSentences.count) }
+        progressUpdate(0, epubSentenceCount:ebookSentenceCount, event:.start)
+        
         let rawSegs = rawTranscriptions.flatMap(\.segments)
         logger.log(.debug, "Raw segments" )
         rawSegs.enumerated().forEach { (index,seg) in
@@ -97,18 +101,8 @@ public struct Aligner : SessionConfigurable, Sendable {
         
         let fullTranscription = Transcription.concatTranscriptions(transcriptions, maxSentenceLen: longestSentenceLen*2, meanSentenceLen: avgSentenceLen)
         let transcriptionNgramIndex = NGramIndex(transcript: fullTranscription.transcription, ngramSize: 6)
-
-        
         logger.log(.debug, "Transcription timeline Hasdups \(fullTranscription.wordTimeline.hasDuplicateConsecutiveSpans())" )
         logger.log(.debug, "Transcription timeline hasOverlaps \(fullTranscription.wordTimeline.hasOverlaps)" )
-        
-
-        let manifestItems = try selectManifestItemsToAlign(in: ebook )
-        //manifestItems = manifestItems.filter { $0.id == "c03" }
-        
-        let ebookSentenceCount = manifestItems.reduce(0) { $0 + ($1.xhtmlSentences.count) }
-        progressUpdate(0, epubSentenceCount:ebookSentenceCount)
-
         
         let usedTranscriptionOffsets = UsedOffets(count: ebook.manifest.count)
 
@@ -193,7 +187,9 @@ public struct Aligner : SessionConfigurable, Sendable {
         }
         
         let refined = try finalize(alignedItems: alignedItems, transcription: fullTranscription)
-        if !sessionConfig.granularity!.useWordTokenizer {
+        progressUpdate(0, event:.end)
+
+        if !sessionConfig.granularity.useWordTokenizer {
             return refined
         }
         
@@ -204,6 +200,7 @@ public struct Aligner : SessionConfigurable, Sendable {
             let nuAlignedItem = $0.with(alignedWords: nuSentences)
             return nuAlignedItem
         }
+        
         return refinedWordAlignedChapters
     }
     
@@ -599,9 +596,8 @@ private extension Aligner {
 }
 
 extension Aligner {
-    func progressUpdate(_ incr:Int, epubSentenceCount:Int? = nil) {
-        let unit:ProgressUpdaterUnit = sessionConfig.granularity == .phrase ? .phrases : .sentences
-        sessionConfig.progressUpdater?.updateProgress(for: .align, msgPrefix: "Aligning", increment: incr, total: epubSentenceCount, unit: unit)
+    func progressUpdate(_ incr:Int, epubSentenceCount:Int? = nil, event:ProgressStageEvent = .update) {
+        progressTracker.updateProgress(for: .align, event: event, increment: incr, total: epubSentenceCount)
     }
     
     func alignSentences( manifestItemName:String, chapterStartSentence: Int, xhtmlSentences: [String], transcription: Transcription, startingTransOffset: Int ) throws -> (alignedSentences: [AlignedSentence], skippedSentences:[SkippedSentence], transcriptionOffset: Int) {

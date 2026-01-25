@@ -8,9 +8,6 @@
 import Foundation
 import StoryAlignCore
 
-
-
-
 struct StoryAlignArgs: CliArgs {
     var outfile: String?
     var logLevel: LogLevel?
@@ -27,6 +24,7 @@ struct StoryAlignArgs: CliArgs {
     var endChapter:String?
     var granularity:Granularity?
     var listChapters:Bool?
+    var progressKind:ProgressKind?
     var positionals: [String]?
     
     var ebook: String {
@@ -52,6 +50,7 @@ struct StoryAlignArgs: CliArgs {
         case granularity
         case throttle
         case listChapters = "list-chapters"
+        case progressKind = "progress"
         
         //'positionals' left out of CodingKeys so it will never be filled in by JSON decoder
     }

@@ -210,6 +210,12 @@ private let logCallback:ggml_log_callback = { (log_level:ggml_log_level, text:Un
     sessionConfig.logger.log( logLevel, str )
 }
 
+private func whisperCppAbortCallBack(_ ctx: UnsafeMutableRawPointer? ) -> Bool {
+   // return Task.isCancelled
+    return false
+}
+
+
 private func whisperCppProgressCallBack(_ ctx: OpaquePointer?,_ state: OpaquePointer?, _ progress: Int32, _ userData: UnsafeMutableRawPointer?) {
     guard let userData else {
         return
@@ -221,23 +227,21 @@ private func whisperCppProgressCallBack(_ ctx: OpaquePointer?,_ state: OpaquePoi
 
 class WhisperProgressUpdater : SessionConfigurable {
     let sessionConfig:SessionConfig
-    let fullAudioDuration:TimeInterval
     let audioFile:AudioFile
     var lastReportedProgress:TimeInterval = 0
     
     init(sessionConfig: SessionConfig, audioFile: AudioFile, fullAudioDuration: TimeInterval,) {
         self.sessionConfig = sessionConfig
-        self.fullAudioDuration = fullAudioDuration
         self.audioFile = audioFile
     }
     
-    func updateProgress(percent:Int) {
+    func updateProgress(percent:Int, event:ProgressStageEvent = .update) {
         let progress = (audioFile.duration * Double(percent) / 100) ///60.0
         let incr = progress - lastReportedProgress
         if incr <= 0 {
             return
         }
-        sessionConfig.progressUpdater?.updateProgress(for: .transcribe, msgPrefix: "Transcribing audio", increment: incr, total: fullAudioDuration, unit: .seconds)
+        progressTracker.updateProgress(for: .transcribe, event:event, increment: incr)
         lastReportedProgress = progress
     }
 }
@@ -302,6 +306,13 @@ struct WhisperTranscriber : Transcriber, SessionConfigurable {
     }
     
     let sessionConfig:SessionConfig
+    
+    func warmupModel() async throws {
+        setupWhisperLogging( sessionConfig: sessionConfig )
+        let context = try WhisperContextPool.acquire( sessionConfig: sessionConfig )
+        WhisperContextPool.release(whisperContext: context)
+    }
+
 
     func transcribe(audioFile: AudioFile , fullAudioDuration: TimeInterval) async throws -> RawTranscription {
         let audioLoader = AudioLoaderFactory.audioLoader(for: sessionConfig )
@@ -315,13 +326,15 @@ struct WhisperTranscriber : Transcriber, SessionConfigurable {
         let context = try WhisperContextPool.acquire( sessionConfig: sessionConfig )
 
         let progressUpdater = WhisperProgressUpdater(sessionConfig: sessionConfig, audioFile: audioFile, fullAudioDuration: fullAudioDuration)
+        progressUpdater.updateProgress(percent: 0, event:.start)
+
         let initialPrompt = ""
         let fullParams = WhisperFullParams( withInitialPrompt:initialPrompt, whisperProgressUpdater: progressUpdater, sessionConfig:sessionConfig)
 
         let transcription = try doTranscription(context: context, params: fullParams, pcmSamples: pcmSamples, audioFile:audioFile )
 
         // In case whisper didn't call for 100%
-        progressUpdater.updateProgress(percent: 100)
+        progressUpdater.updateProgress(percent: 100, event:.update)
         WhisperContextPool.release(whisperContext: context)
 
         return transcription
@@ -949,6 +962,8 @@ class WhisperFullParams {
         paramsPtr.pointee.progress_callback = whisperCppProgressCallBack
         let ptr = Unmanaged.passUnretained(progressUpdater).toOpaque()
         paramsPtr.pointee.progress_callback_user_data = ptr
+        
+        paramsPtr.pointee.abort_callback = whisperCppAbortCallBack
         
         //paramsPtr.pointee.logits_filter_callback = whisperLogitsFilterCallBack
         

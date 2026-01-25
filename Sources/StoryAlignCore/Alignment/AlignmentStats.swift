@@ -192,6 +192,7 @@ public class AlignmentReportBuilder : SessionConfigurable {
     }
     
     public func buildReport( epubPath:URL?, audioPath:URL?, outPath:URL?  ) -> AlignmentReport {
+        progressTracker.updateProgress(for: .report, event: .start)
         
         let toolTitle = "\(sessionConfig.toolName ?? "") \(sessionConfig.version ?? "")"
         
@@ -221,6 +222,8 @@ public class AlignmentReportBuilder : SessionConfigurable {
             longDurationSentences: longDurationSentences,
             missingChapterSentences: missingChapterSentences
         )
+        progressTracker.updateProgress(for: .report, event: .end)
+
         return rpt
     }
     

@@ -42,7 +42,7 @@ location in your PATH or run it in place.
   storyalign \<ebook\> \<audiobook\>
 
 ### Full:
-  storyalign \[--outfile=\<file\>\] \[--granularity=(sentence|phrase|segment|group|word)\] \[--whisper-model=\<file\>\] \[--audio-loader=(avfoundation|ffmpeg)\] \[--log-level=(debug|info|timestamp|warn|error)\] \[--no-progress\] \[--throttle\] \[--start-chapter=\<chapter (name|id)\>\] \[--end-chapter=\<chapter (name|id)\>\] \[--report=(none|score|stats|full|json)\] \[--whisper-beam-size=\<number\>\] \[--whisper-dtw\] \[--session-dir=\<directory\>\] \[--stage=(epub|audio|transcribe|align|xml|export|report|all)\] \[--help\] \[--version\] \[--help-md\] \<ebook\> \<audiobook\>
+  storyalign \[--outfile=\<file\>\] \[--granularity=(sentence|phrase|segment|group|word)\] \[--whisper-model=\<file\>\] \[--audio-loader=(avfoundation|ffmpeg)\] \[--log-level=(debug|info|timestamp|warn|error)\] \[--progress=(none|detailed|workflow|time)\] \[--throttle\] \[--start-chapter=\<chapter (name|id)\>\] \[--end-chapter=\<chapter (name|id)\>\] \[--report=(none|score|stats|full|json)\] \[--whisper-beam-size=\<number\>\] \[--whisper-dtw\] \[--session-dir=\<directory\>\] \[--stage=(epub|audio|transcribe|align|xml|export|report|all)\] \[--help\] \[--version\] \[--help-md\] \<ebook\> \<audiobook\>
 
 ### Other:
   storyalign --list-chapters \<ebook\>
@@ -94,11 +94,15 @@ location in your PATH or run it in place.
 **--log-level**=(debug|info|timestamp|warn|error)
       Set the level of logging output. Defaults to 'warn'. Set to 'error' to
       only report errors. If set to anything above 'warn', either redirect
-      stderr (where these messages are sent) or use the --no-progress flag to
-      prevent conflicts.
+      stderr (where these messages are sent) or use the '--progress=none' flag
+      to prevent conflicts.
 
-**--no-progress**
-      Suppress progress updates.
+**--progress**=(none|detailed|workflow|time)
+      Selects how progress is displayed during execution. The default is
+      'detailed', which shows the per-stage progress (one per line) and
+      elapsed time. The 'workflow' option shows overall pipeline progress,
+      while the 'time' option shows the overall progress based on a guess of
+      expected runtime. Use 'none' to suppress progress altogether.
 
 **--throttle**
       By default, storyalign will use all of the resources the operating

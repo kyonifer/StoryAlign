@@ -34,12 +34,15 @@ public struct M4BParser : SessionConfigurable {
             return audioFile
         }
         
+        progressTracker.updateProgress(for: .audio, event: .start, total: audioFiles.count)
         for audioFile in audioFiles {
             logger.log(.info, "Extracting \(audioFile.filePath)")
             try await audioLoader.extractAudio(from: url, using: audioFile )
-            sessionConfig.progressUpdater?.updateProgress(for: .audio, msgPrefix: "Extracting Audio:", increment: 1, total: audioFiles.count, unit:.none)
+            progressTracker.updateProgress(for: .audio, increment: 1, item:audioFile.filePath.lastPathComponent)
 
         }
+        progressTracker.updateProgress(for: .audio, event: .end)
+
         
         //let audioBook = AudioBook(bookInfo: trackInfo, audioFiles: audioFiles)
         let audioBook = AudioBook( audioFiles: audioFiles )

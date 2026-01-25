@@ -14,8 +14,10 @@ public extension ProcessInfo {
 public protocol SessionConfigurable  {
     var sessionConfig:SessionConfig { get }
 }
-public extension SessionConfigurable {
+extension SessionConfigurable {
     var logger:Logger { sessionConfig.logger }
+    var progressTracker:ProgressTracker { sessionConfig.progressTracker }
+
 }
 
 public final class SessionConfig : Sendable {
@@ -25,8 +27,7 @@ public final class SessionConfig : Sendable {
     public let logger:Logger
     public let audioLoaderType:AudioLoaderType
     public let throttle:Bool
-    public let progressUpdater:ProgressUpdater?
-    //public let version:String?
+    let progressTracker:ProgressTracker
     private let shouldRemoveSessionDir: Bool
     public let toolName:String?
     public let version:String?
@@ -35,7 +36,7 @@ public final class SessionConfig : Sendable {
     public let reportType:ReportType
     public let startManifestItemId:String?
     public let endManifestItemId:String?
-    public let granularity:Granularity?
+    public let granularity:Granularity
 
     var modelName:String {
         URL(fileURLWithPath: modelFile).deletingPathExtension().lastPathComponent
@@ -48,7 +49,7 @@ public final class SessionConfig : Sendable {
                 logger:Logger,
                 audioLoaderType:AudioLoaderType = .avfoundation,
                 throttle:Bool=false,
-                progressUpdater:ProgressUpdater? = nil,
+                //progressUpdater:ProgressUpdater? = nil,
                 toolName:String? = nil,
                 version:String? = nil,
                 whisperBeamSize:Int? = nil,
@@ -56,14 +57,14 @@ public final class SessionConfig : Sendable {
                 reportType:ReportType = .none,
                 startChapter:String? = nil,
                 endChapter:String? = nil,
-                granularity:Granularity? = .sentence
+                granularity:Granularity = .sentence
     ) throws {
         self.runStage = runStage ?? .all
         self.modelFile = modelFile
         self.logger = logger
         self.audioLoaderType = audioLoaderType
         self.throttle = throttle
-        self.progressUpdater = progressUpdater
+        //self.progressUpdater = progressUpdater
         self.toolName = toolName
         self.version = version
         self.whisperDtw = whisperDtw ?? false
@@ -71,7 +72,19 @@ public final class SessionConfig : Sendable {
         self.startManifestItemId = startChapter
         self.endManifestItemId = endChapter
         self.granularity = granularity
-        
+                
+        let alignmentStageUnit:ProgressUnit = granularity == .phrase ? .phrases : .sentences
+        let plannedProgressStages = ProgressStage.orderedCases.filter { stage in
+            if stage == .alignWords {
+                return !granularity.useWordTokenizer
+            }
+            if stage == .report {
+                return reportType != .none
+            }
+            return true
+        }
+        self.progressTracker = ProgressTracker(plannedStages: plannedProgressStages, alignmentStageUnit: alignmentStageUnit, logger: logger)
+
         self.whisperBeamSize = {
             if let beamSize = whisperBeamSize {
                 return beamSize
@@ -100,9 +113,21 @@ public final class SessionConfig : Sendable {
     }
     
     public func cleanup() {
+        self.progressTracker.finish()
         if !shouldRemoveSessionDir {
             return
         }
         try? FileManager.default.removeItem(at: sessionDir)
+    }
+
+}
+
+public extension SessionConfig {
+    @discardableResult func addProgressListener( _ listener:ProgressListener ) -> Int {
+        return progressTracker.addListener(listener)
+    }
+
+    func removeProgressListener( handle:Int ) {
+        progressTracker.removeListener(handle: handle)
     }
 }

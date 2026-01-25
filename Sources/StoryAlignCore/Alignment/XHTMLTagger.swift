@@ -461,7 +461,7 @@ extension XHTMLTagger {
             .attr("href", stylePath)
             .attr("type", "text/css")
         
-        let units = (sessionConfig.granularity!.useWordTokenizer) ? alignedChapter.alignedWords : alignedChapter.alignedSentences
+        let units = (sessionConfig.granularity.useWordTokenizer) ? alignedChapter.alignedWords : alignedChapter.alignedSentences
         let sentences = units.map { $0.xhtmlSentence }
         let retStr = try tag(sentences:sentences,  in: doc, chapterId:chapterId)
         return retStr

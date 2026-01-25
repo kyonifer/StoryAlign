@@ -206,7 +206,7 @@ extension Substring {
     }
 }
 
-extension String {
+public extension String {
     func appendingPathComponent(_ component: String, delimiter: String="/") -> String {
         guard !component.isEmpty else {
             return self
@@ -270,7 +270,17 @@ extension String {
 
            let parts = s.components(separatedBy: delimiter)
            return parts.last ?? ""
-       }
+    }
+    
+    func deletingPathExtension() -> String {
+        guard let dot = lastIndex(of: ".") else { return self }
+        guard let slash = lastIndex(of: "/") else {
+            if dot == startIndex { return self }          // ".gitignore"
+            return String(self[..<dot])                   // "file.txt" -> "file"
+        }
+        if dot <= index(after: slash) { return self }     // "/.gitignore" or "/foo/.bar"
+        return String(self[..<dot])                       // "/path/file.txt" -> "/path/file"
+    }
 }
 
 

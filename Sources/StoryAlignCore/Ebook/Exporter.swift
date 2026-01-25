@@ -20,6 +20,7 @@ public struct EpubExporter : SessionConfigurable {
         
         let totalBytes = Int( try FileManager.default.du( eBook.unzippedURL ))
         
+        sessionConfig.progressTracker.updateProgress(for: .export, event: .start, total: totalBytes)
         
         let folderURL = eBook.unzippedURL.standardizedFileURL
         if eBook.isEpub2 {
@@ -37,7 +38,7 @@ public struct EpubExporter : SessionConfigurable {
             let resourceVals = try fileURL.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey] )
 
             defer {
-                sessionConfig.progressUpdater?.updateProgress(for: .export, msgPrefix: "Exporting", increment: resourceVals.fileSize ?? 0, total: totalBytes, unit:.bytes)
+                sessionConfig.progressTracker.updateProgress(for: .export, increment: resourceVals.fileSize ?? 0, item:fileURL.lastPathComponent )
             }
             
             logger.log(.debug, "Processing \(fileURL)")
@@ -52,6 +53,8 @@ public struct EpubExporter : SessionConfigurable {
             logger.log( .info, "Adding \(entryName)")
             try archive.addEntry(with: entryName, relativeTo: folderURL, compressionMethod: .deflate)
         }
+        
+        sessionConfig.progressTracker.updateProgress(for: .export, event: .end )
         
         logger.log(.info, "Export complete" )
     }

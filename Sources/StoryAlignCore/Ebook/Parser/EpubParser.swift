@@ -32,10 +32,14 @@ public struct EpubParser : SessionConfigurable {
         let spine = try EpubSpineParser().parseSpine(from: opfData)
         let opfManifestItems = try EpubOpfManifestParser().parseManifest(from: opfData)
         
+        sessionConfig.progressTracker.updateProgress(for: .epub,  event:.start, total: opfManifestItems.count)
+
+        
         var docResources:Set<URL> = []
         
         let nav:EpubNav? = try EpubNavParser().parseNav(from: opfFullURL, opfManifestItems: opfManifestItems )
         let ncx:Epub2Ncx? = metadata.isEpub2 ? try? EpubNcxParser().parseNcx( from:opfFullURL, opfManifestItems: opfManifestItems, spine: spine ) : nil
+
 
         let manifest = try opfManifestItems.compactMap { (opfManifestItem) -> EpubManifestItem? in
             let itemName = nav?.title(for: opfManifestItem.href) ?? ncx?.title(for: opfManifestItem.href) ?? opfManifestItem.id
@@ -44,8 +48,7 @@ public struct EpubParser : SessionConfigurable {
                 throw StoryAlignError("Cannot find manifest item content" )
             }
             defer {
-                let progressName = String(itemName.prefix(32))
-                sessionConfig.progressUpdater?.updateProgress(for: .epub, msgPrefix: "Processing '\(progressName)'", increment: 1, total: opfManifestItems.count, unit:.none)
+                sessionConfig.progressTracker.updateProgress(for: .epub,increment: 1, item:itemName )
             }
             if opfManifestItem.mediaType != EpubMediaTypes.xhtmlXml {
                 logger.log( .info, "Ignoring nonXhtmlItem in manifest: \(opfManifestItem.id)")
@@ -91,6 +94,9 @@ public struct EpubParser : SessionConfigurable {
                 logger.log(.warn, "EPUB is missing a 'bodymatter' marker (commonly recommended in EPUB3). If early alignment looks wrong, try configuring a start chapter.")
             }
         }
+        
+        progressTracker.updateProgress(for: .epub,  event: .end)
+        
         return epub
     }
 }

@@ -356,6 +356,7 @@ public struct RawTranscription:Codable, Sendable {
 public protocol Transcriber : Sendable, SessionConfigurable {
     func transcribe( audioFile:AudioFile, fullAudioDuration:TimeInterval  ) async throws -> RawTranscription
     func buildTranscription( from rawTranscription:RawTranscription ) throws -> Transcription
+    func warmupModel() async throws
 }
 
 public struct TranscriberFactory {
@@ -367,18 +368,29 @@ public struct TranscriberFactory {
 }
 
 public extension Transcriber {
+    func warmupModel() {
+        logger.log(.debug, "If the transcriber has capability to cache model, implement warmupModel so this default noop isn't reached")
+    }
+    
     func transcribe(  audioBook:AudioBook, for epub:EpubDocument ) async throws -> [RawTranscription] {
-        sessionConfig.progressUpdater?.updateProgress(for: .transcribe, msgPrefix: "Transcribing audio ...", increment: 0, total: 0, unit:.none)
+        let modelName = sessionConfig.modelFile.lastPathComponent()
+        progressTracker.updateProgress(for: .model, event: .start, item:modelName)
+        try await warmupModel()
+        progressTracker.updateProgress(for: .model, event: .end, item:modelName )
         
-        let totalDuration = (audioBook.audioFiles.reduce(0) { $0 + $1.duration })  // /60.0
+        
+        let totalDuration = (audioBook.audioFiles.reduce(0) { $0 + $1.duration })
+        progressTracker.updateProgress(for: .transcribe,event: .start, total: totalDuration)
         
         let nThreads = sessionConfig.throttle ? 1 : 0
-        return try await audioBook.audioFiles.enumerated().asyncMap(concurrency: nThreads) { (index,audioFile) in
+        let rawTranscriptions = try await audioBook.audioFiles.enumerated().asyncMap(concurrency: nThreads) { (index,audioFile) in
             //logger.log(.timestamp, "Transcribing \(index+1)/\(total)" )
             let rawTranscription = try await transcribe(audioFile: audioFile, fullAudioDuration: totalDuration) //   , context:ctx )
             //logger.log( .timestamp, "Complete transcription \(index+1)/\(total)" )
             return rawTranscription
         }
+        progressTracker.updateProgress(for: .transcribe, event: .end)
+        return rawTranscriptions
     }
 }
 

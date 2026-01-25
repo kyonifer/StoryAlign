@@ -7,7 +7,7 @@
 
 import Foundation
 
-extension TimeInterval {
+public extension TimeInterval {
     var HHMMSSs:String {
         let totalHundredths = Int(self * 100)
         let hours       = totalHundredths / 360000
@@ -22,7 +22,7 @@ extension TimeInterval {
 
 }
 
-extension Double {
+public extension Double {
     func roundToUs() -> Double {
         return (self * 1000000).rounded() / 1000000
     }

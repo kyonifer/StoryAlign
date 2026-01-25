@@ -90,7 +90,6 @@ struct CliStoryAligner {
         }
         
         if sessionConfig.reportType == .none {
-            //sessionConfig.progressUpdater?.updateProgress(for: .report, msgPrefix: "Completed", increment: 1, total: 1, unit: .none )
             return nil
         }
 

@@ -15,6 +15,8 @@ struct StoryAlignHelp {
     static let orLogLevel = LogLevel.separatedByPipe
     static let orReportType = ReportType.separatedByPipe
     static let orGranularity = Granularity.separatedByPipe
+    static let orProgressKind = ProgressKind.separatedByPipe
+
     static let toolName = StoryAlignVersion.toolName
     static let subsectionSep = "─────"
     //static let subsectionSep = "⸺"
@@ -26,7 +28,7 @@ struct StoryAlignHelp {
       \(toolName) <ebook> <audiobook>
     
     Full Usage:
-      \(toolName) [--outfile=<file>] [--granularity=\(orGranularity)] [--whisper-model=<file>] [--audio-loader=\(orAudioLoader)] [--log-level=\(orLogLevel)] [--no-progress] [--throttle] [--start-chapter=<chapter (name|id)>] [--end-chapter=<chapter (name|id)>] [--report=\(orReportType)] [--whisper-beam-size=<number>] [--whisper-dtw] [--session-dir=<directory>] [--stage=\(orStages)] [--help] [--version] [--help-md] <ebook> <audiobook>
+      \(toolName) [--outfile=<file>] [--granularity=\(orGranularity)] [--whisper-model=<file>] [--audio-loader=\(orAudioLoader)] [--log-level=\(orLogLevel)] [--progress=\(orProgressKind)] [--throttle] [--start-chapter=<chapter (name|id)>] [--end-chapter=<chapter (name|id)>] [--report=\(orReportType)] [--whisper-beam-size=<number>] [--whisper-dtw] [--session-dir=<directory>] [--stage=\(orStages)] [--help] [--version] [--help-md] <ebook> <audiobook>
     
     Other Usage:
       \(toolName) --list-chapters <ebook>
@@ -56,10 +58,10 @@ struct StoryAlignHelp {
           Selects the audio-loading engine. The default is 'avfoundation', which uses Apple's built-in frameworks to load and decode audio. In most cases this should work fine. The 'ffmpeg' option uses the FFmpeg command-line utility to load and decode audio. This might be helpful if you encounter issues with the default. To make use of it, you must have ffmpeg installed on your system and in your PATH.
     
       --log-level=\(orLogLevel)  
-          Set the level of logging output. Defaults to 'warn'. Set to 'error' to only report errors. If set to anything above 'warn', either redirect stderr (where these messages are sent) or use the --no-progress flag to prevent conflicts.
+          Set the level of logging output. Defaults to 'warn'. Set to 'error' to only report errors. If set to anything above 'warn', either redirect stderr (where these messages are sent) or use the '--progress=none' flag to prevent conflicts.
     
-      --no-progress                 
-          Suppress progress updates. 
+      --progress=\(orProgressKind)
+          Selects how progress is displayed during execution. The default is 'detailed', which shows the per-stage progress (one per line) and elapsed time. The 'workflow' option shows overall pipeline progress, while the 'time' option shows the overall progress based on a guess of expected runtime. Use 'none' to suppress progress altogether. 
     
       --throttle
           By default, \(toolName) will use all of the resources the operating system allows. That can end up working the device pretty hard. Use this option to pare back on that. Aligning the book will take longer, but it'll keep the fans off.
