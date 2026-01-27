@@ -76,3 +76,12 @@ public extension [Double] {
         return devs[mid]
     }
 }
+
+
+extension DispatchTime {
+    func secondsSince(_ other: DispatchTime) -> TimeInterval {
+        let delta = Int64(bitPattern: self.uptimeNanoseconds) - Int64(bitPattern: other.uptimeNanoseconds)
+        return TimeInterval(delta) / 1_000_000_000
+    }
+}
+

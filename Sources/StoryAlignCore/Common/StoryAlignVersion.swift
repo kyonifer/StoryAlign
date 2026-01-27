@@ -10,19 +10,21 @@ import Foundation
 
 
 /*
- * These lets are auto-filled by scripts/update_version.sh and/or scripts/update_buildnum.sh. The Makefile uses those scripts to invoke changes. It would be nice if SPM prebuild plugins worked correctly, which would address the build issue, at least, but they don't.
+ * These lets are auto-filled by scripts/update_version.sh.  The Makefile uses the scripts to invoke changes. It would be nice if SPM prebuild plugins worked correctly, which would address the build issue, at least, but they don't.
  */
-fileprivate let storyAlignVersion = "1.1.0.4"
-fileprivate let storyAlignBuild = "202601242148"
+fileprivate let storyAlignVersion = "1.1.0.5"
 ////////////////////////
 
 
-fileprivate let storyAlignToolName = "storyalign"
+fileprivate let storyAlignToolName = "StoryAlignCore"
 
-struct StoryAlignVersion {
-    let versionNum = storyAlignVersion
-    let buildNum = storyAlignBuild
-    static let toolName = storyAlignToolName
+public struct StoryAlignVersion : Sendable {
+    public let versionNum = storyAlignVersion
+    public let toolName:String
+    
+    public init(toolName: String? = nil ) {
+        self.toolName = toolName ?? storyAlignToolName
+    }
 }
 
 extension StoryAlignVersion {
@@ -52,7 +54,9 @@ extension StoryAlignVersion {
     var minor:String {
         return components.count > 1 ? components[1] : "0"
     }
+}
 
+public extension StoryAlignVersion {
     var shortVersionStr : String {
         var devStr = ""
         #if DEBUG
@@ -65,8 +69,7 @@ extension StoryAlignVersion {
         return "\(majorMinorPatch)-beta\(betaN)\(devStr)"
     }
     
-    var fullVersionStr : String {
-        let buildStr = buildNum
+    func fullVersionStr(buildStr:String) -> String {
         return "\(shortVersionStr), build \(buildStr)"
     }
 }

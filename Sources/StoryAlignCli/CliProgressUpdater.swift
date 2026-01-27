@@ -80,7 +80,15 @@ struct CliProgressUpdater : ProgressListener {
         //let item = itemString(for: progress)
         let item = ""
         let label = "\(progressFormatter.title(for: snapshot.stage))\(item)"
-        let left =  snapshot.stageTotal == 0 ? label :  "\(label): \(countOverTot)"
+        let left = {
+            if snapshot.stageTotal == 0 {
+                return label
+            }
+            if snapshot.stageProgress == 0 {
+                return label + "..."
+            }
+            return  "\(label): \(countOverTot)"
+        }()
         singleLineProgress(lineWithElapsed(left: left, timeColumn: timeColumn, elapsed: snapshot.stageRunTime))
     }
     

@@ -12,8 +12,8 @@ import XCTest
 import Foundation
 import NaturalLanguage
 
-fileprivate let sessionConfig = try? SessionConfig(sessionDir: nil, modelFile: "", runStage: .align, logger: TestsLogger())
-fileprivate let aligner = Aligner(sessionConfig: sessionConfig!)
+fileprivate let session = try! buildTestSession()
+fileprivate let aligner = Aligner(session: session)
 
 
 struct TestsLogger : Logger {

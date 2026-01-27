@@ -104,7 +104,6 @@
   ],
   "modelName" : "ggml-tiny.en",
   "osVersion" : "macOS 26.2",
-  "outputPath" : "file:.\/Tests\/TestBooks\/Flatland2\/Flatland2_narrated_tiny.en.epub",
   "rebuiltSentences" : [
     {
       "chapterId" : "chapter-1.xhtml",
@@ -175,7 +174,7 @@
       ]
     }
   ],
-  "runtime" : 131.78219199180603,
+  "runtime" : 127.010155125,
   "score" : 98.56,
   "shortDurationSentences" : [
 
@@ -196,37 +195,23 @@
       ]
     }
   ],
-  "stageRunTimes" : {
-    "align" : [
-      790489502.136327,
-      790489580.287536
-    ],
-    "audio" : [
-      790489452.599804,
-      790489453.682742
-    ],
-    "epub" : [
-      790489452.034099,
-      790489452.599767
-    ],
-    "export" : [
-      790489580.922347,
-      790489583.816363
-    ],
-    "report" : [
-      790489583.816405,
-      790489584.370849
-    ],
-    "transcribe" : [
-      790489453.682749,
-      790489502.13632
-    ],
-    "xml" : [
-      790489580.287548,
-      790489580.922338
-    ]
-  },
-  "toolTitle" : "storyalign 1.1-dev",
+  "stageRunTimes" : [
+    "model",
+    0.158979834,
+    "transcribe",
+    46.577774959,
+    "xml",
+    0.6462945,
+    "export",
+    2.835716542,
+    "audio",
+    1.06033525,
+    "align",
+    75.117847042,
+    "epub",
+    0.530051584
+  ],
+  "toolTitle" : "storyalign v1.1-beta5-dev",
   "transcriptionStats" : {
     "averagePace" : 0.45408347513596786,
     "avgSecsPerVoiceLen" : 0.09938534653868035,

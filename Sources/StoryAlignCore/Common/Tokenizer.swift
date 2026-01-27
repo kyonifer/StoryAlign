@@ -11,8 +11,8 @@ fileprivate let emDash = "—"
 
 
 
-struct Tokenizer { //: SessionConfigurable {
-                   //let sessionConfig: SessionConfig
+struct Tokenizer { //: sessionurable {
+                   //let session: session
 
     /*
     func tokenize( text:String ) -> [String] {

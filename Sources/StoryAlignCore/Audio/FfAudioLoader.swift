@@ -10,10 +10,10 @@ import Foundation
 
 
 struct FfAudioLoader : AudioLoader {
-    let sessionConfig: SessionConfig
+    let session: AlignmentSession
 
     func decode(from fileURL: URL) async throws -> [Float] {
-        let audioData = try await FfMpegger(sessionConfig: sessionConfig).run(withArguments: [
+        let audioData = try await FfMpegger(session: session).run(withArguments: [
             "-i", fileURL.path,
             "-f", "f32le",
             "-acodec", "pcm_f32le",
@@ -47,7 +47,7 @@ struct FfAudioLoader : AudioLoader {
             audioFileInfo.filePath.path()
         ]
         
-        try await FfMpegger(sessionConfig: sessionConfig).run(withArguments: args)
+        try await FfMpegger(session: session).run(withArguments: args)
     }
     
     /*
@@ -214,8 +214,8 @@ struct FfProber {
 }
 
 struct FfMpegger {
-    let sessionConfig:SessionConfig
-    var logger:Logger { sessionConfig.logger }
+    let session:AlignmentSession
+    var logger:Logger { session.logger }
     
     @discardableResult func run( withArguments args:[String] ) async throws -> Data {
         let process = Process()

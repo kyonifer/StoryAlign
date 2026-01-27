@@ -12,8 +12,8 @@ import XCTest
 import Foundation
 
 
-fileprivate let sessionConfig = try! SessionConfig(sessionDir: nil, modelFile: "",  runStage: .transcribe, logger: TestsLogger(), audioLoaderType:.avfoundation,  reportType: .full)
-fileprivate let xmlTagger = XHTMLTagger(sessionConfig: sessionConfig)
+fileprivate let session = try! buildTestSession()
+fileprivate let xmlTagger = XHTMLTagger(session: session)
 
 
 class TestGetXhtmlSentences: XCTestCase {

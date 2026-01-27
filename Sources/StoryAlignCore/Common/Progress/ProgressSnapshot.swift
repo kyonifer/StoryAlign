@@ -72,12 +72,12 @@ public extension ProgressSnapshot {
            .epub : 1,
            .audio : 1,
            .transcribe : 70,
-           .model : 5,
-           .align:15,
+           .model : 2,
+           .align:16,
            .alignWords:2,
-           .xml:2,
-           .export:3.5,
-           .report:0.5
+           .xml:3,
+           .export:4,
+           .report:1
        ]
    }
    

@@ -1,12 +1,9 @@
-
 //
-// ProcessingStage.swift
+//  OrderedCaseIterable.swift
+//  StoryAlign
 //
-// SPDX-License-Identifier: MIT
-// Copyright (c) 2025 Rich Waters
+//  Created by Rich Waters on 1/25/26.
 //
-
-import Foundation
 
 
 public protocol OrderedCaseIterable: CaseIterable, Comparable, Sendable {
@@ -27,29 +24,3 @@ public extension OrderedCaseIterable {
         lhs.ordinalValue >= rhs.ordinalValue
     }
 }
-
-
-public enum ProcessingStage: String, Codable, OrderedCaseIterable, CodingKeyRepresentable {
-    case epub
-    case audio
-    case transcribe
-    case align
-    case xml
-    case export
-    case report
-    case all
-
-    public static let orderedCases: [ProcessingStage] = [
-        .epub,
-        .audio,
-        .transcribe,
-        .align,
-        .xml,
-        .export,
-        .report,
-        .all
-    ]
-
-
-}
-

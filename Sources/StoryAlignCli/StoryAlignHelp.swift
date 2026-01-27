@@ -8,7 +8,6 @@
 import Foundation
 import StoryAlignCore
 
-
 struct StoryAlignHelp {
     static let orStages = ProcessingStage.separatedByPipe
     static let orAudioLoader = AudioLoaderType.separatedByPipe
@@ -17,7 +16,7 @@ struct StoryAlignHelp {
     static let orGranularity = Granularity.separatedByPipe
     static let orProgressKind = ProgressKind.separatedByPipe
 
-    static let toolName = StoryAlignVersion.toolName
+    static let toolName = (CommandLine.arguments.first ?? "storyalign").lastPathComponent()
     static let subsectionSep = "─────"
     //static let subsectionSep = "⸺"
     

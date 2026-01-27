@@ -13,15 +13,18 @@ import ZIPFoundation
 
 @main
 struct StoryAlignMain {
-    static let toolName = StoryAlignVersion.toolName
-    
+    static let toolName = StoryAlignHelp.toolName
+    static let buildNum = StoryAlignBuild_generated.buildNum
+    static let version = StoryAlignVersion(toolName: toolName)
+
     static func main() async throws {
         if CommandLine.arguments.contains("--help") || CommandLine.arguments.contains("-h") {
             print(StoryAlignHelp.helpText)
             exit(0)
         }
         if CommandLine.arguments.contains("--version") {
-            print("\(toolName) - version \(StoryAlignVersion().fullVersionStr)")
+            let fullVersionStr = version.fullVersionStr(buildStr: buildNum)
+            print("\(toolName) - version \(fullVersionStr)")
             exit(0)
         }
         
@@ -70,46 +73,59 @@ struct StoryAlignMain {
         
         let (startManifestItemId, endManifestItemId) = try StoryAlignChapterHelper.resolveStartAndEndIds(storyAlignArgs: storyAlignArgs, logger: logger)
         
-        let sessionConfig = try SessionConfig(
-            sessionDir: storyAlignArgs.sessionDir,
+        let req = try AlignmentRequest(
+            epubURL: storyAlignArgs.epubURL,
+            audioBookURLs: [storyAlignArgs.audioBookURL],
+            sessionDir: storyAlignArgs.sessionDir
+        )
+        let cfg = AlignmentConfig(
             modelFile: whisperModel,
-            runStage: storyAlignArgs.runStage,
-            logger:logger,
+            //runStage: storyAlignArgs.runStage,
             audioLoaderType: storyAlignArgs.audioLoader ?? .avfoundation,
             throttle: storyAlignArgs.throttle ?? false,
-            toolName: toolName,
-            version: StoryAlignVersion().shortVersionStr,
             whisperBeamSize: storyAlignArgs.whisperBeamSize,
             whisperDtw: storyAlignArgs.whisperDtw,
             reportType: storyAlignArgs.reportType ?? .none,
             startChapter: startManifestItemId,
             endChapter: endManifestItemId,
-            granularity: storyAlignArgs.granularity ?? .sentence
+            granularity: storyAlignArgs.granularity ?? .sentence,
+            extraContributors: ["\(toolName) v\(version.shortVersionStr)"]
         )
+        let session = AlignmentSession(request: req, config: cfg, logger: logger)
         defer {
-            sessionConfig.cleanup()
+            session.cleanup()
         }
         
-        let storyAligner = CliStoryAligner(sessionConfig: sessionConfig)
         
         if storyAlignArgs.noProgress ?? false {
             logger.log( .warn , "'--no-progress' is deprecated. Please use '--progress=none'.")
         }
         else {
             let progressKind = storyAlignArgs.progressKind ?? .detailed
-            sessionConfig.addProgressListener(CliProgressUpdater(kind:progressKind))
+            session.addProgressListener(CliProgressUpdater(kind:progressKind))
         }
-
-        guard let rpt = try await storyAligner.alignStory(epubPath: storyAlignArgs.ebook, audioPath: storyAlignArgs.audioBook, outputURL: storyAlignArgs.outputURL) else {
+        
+        if let runStage = storyAlignArgs.runStage, runStage != .all {
+            let storyAligner = CliStoryAligner(session: session)
+            guard let rpt = try await storyAligner.alignStory(alignmentSession: session ,outputURL: storyAlignArgs.outputURL, runStage: runStage ) else {
+                return
+            }
+            guard cfg.reportType != .none && (runStage == .report) else {
+                return
+            }
+            try writeReport(rpt, outputURL: storyAlignArgs.outputURL, session: session)
             return
         }
-        guard sessionConfig.reportType != .none && (sessionConfig.runStage == .all || sessionConfig.runStage == .report) else {
-            return
+        
+        let alignmentResult = try await StoryAligner().alignStory(session: session)
+        try FileManager.default.moveItem(at: alignmentResult.alignedEpubURL, to: storyAlignArgs.outputURL)
+        if let rpt = alignmentResult.report {
+            try writeReport(rpt, outputURL: storyAlignArgs.outputURL, session: session)
         }
-        try writeReport(rpt, outputURL: storyAlignArgs.outputURL, sessionConfig: sessionConfig)
     }
 
-    static func writeReport( _ rpt:AlignmentReport, outputURL:URL, sessionConfig:SessionConfig ) throws {
+    static func writeReport( _ rpt:AlignmentReport, outputURL:URL, session:AlignmentSession ) throws {
+        let sessionConfig = session.config
         let baseName = outputURL.deletingPathExtension().lastPathComponent
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyyMMdd-HHmm"
@@ -126,7 +142,7 @@ struct StoryAlignMain {
             return
         }
         
-        let formattedRpt = AlignmentReportFormatter(sessionConfig: sessionConfig).format( rpt )
+        let formattedRpt = AlignmentReportFormatter(session: session).format( rpt )
         if ProcessInfo.isXcodeEnv {
             print( formattedRpt )
             return

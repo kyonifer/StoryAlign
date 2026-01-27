@@ -9,7 +9,7 @@ if [ $# -ne 1 ]; then
 fi
 
 VERSION="$1"
-VERSIONFILE="./Sources/StoryAlignCli/StoryAlignVersion.swift"
+VERSIONFILE="./Sources/StoryAlignCore/Common/StoryAlignVersion.swift"
 
 if [[ ! -e "${VERSIONFILE}" ]]; then
     echo "${VERSIONFILE} not found. Did you run from Package.swift directory"

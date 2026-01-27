@@ -13,14 +13,17 @@ class ProgressTracker : @unchecked Sendable {
     let alignmentStageUnit:ProgressUnit
     let logger:Logger?
     private let updateQueue = SafeDispatchQueue( label: "com.goodhumans.storyalign.progresstracker" )
+    private let notifyQueue = SafeDispatchQueue(label: "com.goodhumans.storyalign.progress.notify")
 
-    var stageProgress:[ProgressStage:Double] = [:]
-    var stageTotal:[ProgressStage:Double] = [:]
-    var listeners:[Int:ProgressListener] = [:]
-    var listenerHandle:Int = 0
-    var stageStartTime: [ProgressStage: DispatchTime] = [:]
-    var runStartTime: DispatchTime = .now()
-    var completedStages:[ProgressStage] = []
+    private var stageProgress:[ProgressStage:Double] = [:]
+    private var stageTotal:[ProgressStage:Double] = [:]
+    private var listeners:[Int:ProgressListener] = [:]
+    private var listenerHandle:Int = 0
+    private var stageStartTime: [ProgressStage: DispatchTime] = [:]
+    private var stageEndTime: [ProgressStage: DispatchTime] = [:]
+
+    private var runStartTime: DispatchTime = .now()
+    private var completedStages:[ProgressStage] = []
     
     private var heartbeatTimer: DispatchSourceTimer?
     private var currentStage: ProgressStage?
@@ -98,6 +101,7 @@ extension ProgressTracker {
                     return
                 }
                 self.completedStages.append(stage)
+                self.stageEndTime[stage] = .now()
                 self.stopHeartbeatTimerFromQueue()
             }
         }
@@ -118,12 +122,6 @@ extension ProgressTracker {
             item: item,
         )
     }
-    
-    func secondsSince(_ start: DispatchTime) -> Double {
-        let now = DispatchTime.now().uptimeNanoseconds
-        let then = start.uptimeNanoseconds
-        return Double(now - then) / 1_000_000_000.0
-    }
 }
 
 extension ProgressTracker {
@@ -135,7 +133,47 @@ extension ProgressTracker {
     func finish() {
         self.reset()
     }
+}
 
+private extension ProgressTracker {
+    var overallRuntimeFromQueue: TimeInterval {
+        let endTime = {
+            guard let last = plannedStages.last else {
+                return DispatchTime.now()
+            }
+            return stageEndTime[last] ?? .now()
+        }()
+        return endTime.secondsSince(runStartTime)
+    }
+    func runTimeFromQueue( forStage:ProgressStage ) -> TimeInterval {
+        guard let startTime = stageStartTime[forStage] else {
+            return 0.0
+        }
+        let endTime = stageEndTime[forStage] ?? .now()
+        return endTime.secondsSince(startTime)
+    }
+}
+
+extension ProgressTracker {
+    var overallRunTime: TimeInterval {
+        return updateQueue.sync {
+            overallRuntimeFromQueue
+        }
+    }
+
+    func runTime( forStage:ProgressStage ) -> TimeInterval {
+        return updateQueue.sync {
+            runTimeFromQueue(forStage: forStage )
+        }
+    }
+    
+    var completedStageRunTimes: [ProgressStage:TimeInterval] {
+        updateQueue.sync {
+            completedStages.reduce(into: [ProgressStage:TimeInterval]() ) { (result, stage) in
+                result[stage] = runTimeFromQueue(forStage: stage)
+            }
+        }
+    }
 }
 
 private extension ProgressTracker {
@@ -144,8 +182,8 @@ private extension ProgressTracker {
         let stageTotal = self.stageTotal[stage] ?? 0.0
 
         let unit = stage == .align ? self.alignmentStageUnit : stage.unit
-        let stageElapsed = self.secondsSince(self.stageStartTime[stage] ?? .now())
-        let totalElapsed = self.secondsSince(self.runStartTime)
+        let stageElapsed = self.runTimeFromQueue(forStage: stage)
+        let totalElapsed = self.overallRuntimeFromQueue
 
         let snapShot = ProgressSnapshot(
             stage: stage,
@@ -160,8 +198,11 @@ private extension ProgressTracker {
             plannedStages: self.plannedStages
         )
 
-        for listener in self.listeners.values {
-            listener.show(snapShot)
+        let listeners = Array(self.listeners.values)
+        notifyQueue.async {
+            for listener in listeners {
+                listener.show(snapShot)
+            }
         }
     }
     
@@ -191,10 +232,10 @@ private extension ProgressTracker {
         self.stageProgress = [:]
         self.stageTotal = [:]
         self.stageStartTime = [:]
+        self.stageEndTime = [:]
         self.runStartTime = .now()
         self.completedStages = []
         self.currentStage = nil
         self.currentItem = ""
     }
-    
 }

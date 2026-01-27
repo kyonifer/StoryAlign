@@ -32,7 +32,7 @@ public enum ProgressStageEvent : Int, Sendable {
 }
 
 
-public enum ProgressStage: Int, OrderedCaseIterable, Sendable {
+public enum ProgressStage: String, OrderedCaseIterable, Codable, Sendable {
     case epub
     case audio
     case model

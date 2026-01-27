@@ -163,13 +163,12 @@ extension AlignmentStats : CustomStringConvertible, CustomDebugStringConvertible
     
 }
 
-public class AlignmentReportBuilder : SessionConfigurable {
+public class AlignmentReportBuilder : AlignmentSessionProviding {
     let slowPaceThreshold:Double = 3.5
     let fastPaceThreshold:Double = 0.15
-    public let sessionConfig: SessionConfig
+    public let session: AlignmentSession
     let alignedChapters:[AlignedChapter]
     let rawTranscriptions:[RawTranscription]
-    let stageRunTimes:[ProcessingStage:Range<TimeInterval>]
     
     lazy var allSentences:[AlignedSentence] = {
         alignedChapters.flatMap(\.alignedSentences)
@@ -180,34 +179,38 @@ public class AlignmentReportBuilder : SessionConfigurable {
     
     
     lazy var runtime:TimeInterval = {
-        stageRunTimes.values.reduce(.zero) { $0 + ($1.upperBound - $1.lowerBound) }
+        progressTracker.overallRunTime   // Not quite right, since it includes now
     }()
     
     
-    public init( sessionConfig:SessionConfig, alignedChapters:[AlignedChapter], rawTranscriptions:[RawTranscription], stageRunTimes:[ProcessingStage:Range<TimeInterval>] ) {
-        self.sessionConfig = sessionConfig
+    public init( session:AlignmentSession, alignedChapters:[AlignedChapter], rawTranscriptions:[RawTranscription] ) {
+        self.session = session
         self.alignedChapters = alignedChapters
         self.rawTranscriptions = rawTranscriptions
-        self.stageRunTimes = stageRunTimes
     }
     
-    public func buildReport( epubPath:URL?, audioPath:URL?, outPath:URL?  ) -> AlignmentReport {
+    public func buildReport( epubPath:URL?, audioPath:URL?, outPath:URL?  ) throws -> AlignmentReport {
+        try Task.checkCancellation()
+
         progressTracker.updateProgress(for: .report, event: .start)
         
-        let toolTitle = "\(sessionConfig.toolName ?? "") \(sessionConfig.version ?? "")"
+        //let toolTitle = "\(session.toolName ?? "") \(session.version ?? "")"
+        let toolTitle = sessionConfig.contributors.first!
         
         let osVersion = {
             let v = ProcessInfo.processInfo.operatingSystemVersion
             if v.patchVersion > 0 { return "\(v.majorVersion).\(v.minorVersion).\(v.patchVersion)" }
             return "macOS \(v.majorVersion).\(v.minorVersion)"
         }()
+        
+        let stageRunTimes = progressTracker.completedStageRunTimes
 
         let rpt = AlignmentReport(
             toolTitle: toolTitle,
             osVersion: osVersion,
             epubPath: epubPath,
             audioPath: audioPath,
-            outputPath: outPath,
+            //outputPath: outPath,
             modelName: sessionConfig.modelName,
             beamSize: sessionConfig.whisperBeamSize,
             runtime: runtime,
@@ -509,12 +512,12 @@ public struct AlignmentReport : Codable {
     let osVersion:String
     let epubPath: URL?
     let audioPath: URL?
-    let outputPath: URL?
+    //let outputPath: URL?
     let modelName: String
     let beamSize:Int
     let runtime:TimeInterval
     let score:Double
-    public var stageRunTimes:[ProcessingStage:Range<TimeInterval>]
+    let stageRunTimes:[ProgressStage:TimeInterval]
     let alignmentStats:AlignmentStats
     let transcriptionStats:TranscriptionStats
     let rebuiltSentences:[ChapterReport]
@@ -526,11 +529,11 @@ public struct AlignmentReport : Codable {
 }
 
 
-public struct AlignmentReportFormatter : SessionConfigurable {
-    public let sessionConfig: SessionConfig
+public struct AlignmentReportFormatter : AlignmentSessionProviding {
+    public let session: AlignmentSession
     
-    public init(sessionConfig: SessionConfig) {
-        self.sessionConfig = sessionConfig
+    public init(session: AlignmentSession) {
+        self.session = session
     }
 
     public func format(_ report: AlignmentReport ) -> String {
@@ -565,8 +568,8 @@ public struct AlignmentReportFormatter : SessionConfigurable {
             return s
         }
         
-        let toolTitle = "\(sessionConfig.toolName ?? "") \(sessionConfig.version ?? "")"
-
+        //let toolTitle = "\(session.toolName ?? "") \(session.version ?? "")"
+        let toolTitle = session.config.contributors.first!
         let sepStr = String(repeating: "=", count: toolTitle.count) + "\n"
         let sep2Str = String(repeating: "-", count: toolTitle.count) + "\n"
 
@@ -580,10 +583,10 @@ public struct AlignmentReportFormatter : SessionConfigurable {
         if let audioPath = report.audioPath {
             s += "Audio:    \(audioPath.lastPathComponent)\n"
         }
-        if let outputPath = report.outputPath {
-            s += "Output:   \(outputPath.lastPathComponent)\n"
-        }
-        //if sessionConfig.transcriber == .whisper {
+       // if let outputPath = report.outputPath {
+       //     s += "Output:   \(outputPath.lastPathComponent)\n"
+       // }
+        //if session.transcriber == .whisper {
         s +=     "Model:    \(report.modelName)\n"
         s +=     "Beam:     \(report.beamSize)\n"
         s +=     "OS:       \(report.osVersion)\n"
@@ -598,12 +601,16 @@ public struct AlignmentReportFormatter : SessionConfigurable {
             return s
         }
         
+        let stageFormatter = ProgressFormatter()
         s += "Run times\n---------\n"
-        let stageTimes:[String] = report.stageRunTimes.keys.sorted().compactMap { runStage in
-            if runStage == .report { return nil }
-            let paddedStage = runStage.rawValue + String(repeating: " ", count: 10-runStage.rawValue.count)
-            let val = report.stageRunTimes[runStage]!
-            return "    \(paddedStage): \((val.upperBound-val.lowerBound).HHMMSS)"
+        let stageTimes:[String] = ProgressStage.orderedCases.compactMap { progressStage in
+            guard let runTime = report.stageRunTimes[progressStage] else {
+                return nil
+            }
+            if progressStage == .report { return nil }
+            let stageName = stageFormatter.completedTitle(for: progressStage) + (progressStage == .alignWords ? " (words)" : "")
+            let paddedStage = stageName.padRight( 24 )
+            return "    \(paddedStage): \(runTime.HHMMSSs)"
         }
         s += stageTimes.joined(separator:"    \n")
         s += "\n\n"

@@ -353,17 +353,17 @@ public struct RawTranscription:Codable, Sendable {
     }
 }
 
-public protocol Transcriber : Sendable, SessionConfigurable {
+public protocol Transcriber : Sendable, AlignmentSessionProviding {
     func transcribe( audioFile:AudioFile, fullAudioDuration:TimeInterval  ) async throws -> RawTranscription
     func buildTranscription( from rawTranscription:RawTranscription ) throws -> Transcription
     func warmupModel() async throws
 }
 
 public struct TranscriberFactory {
-    static public func transcriber( forSessionConfig:SessionConfig ) -> Transcriber {
-        //return SfSpeechTranscriber(sessionConfig: forSessionConfig )
+    static public func transcriber( session:AlignmentSession ) -> Transcriber {
+        //return SfSpeechTranscriber(session: forsession )
         
-        return WhisperTranscriber( sessionConfig: forSessionConfig )
+        return WhisperTranscriber( session: session )
     }
 }
 
@@ -373,11 +373,15 @@ public extension Transcriber {
     }
     
     func transcribe(  audioBook:AudioBook, for epub:EpubDocument ) async throws -> [RawTranscription] {
+
         let modelName = sessionConfig.modelFile.lastPathComponent()
+
+        try Task.checkCancellation()
         progressTracker.updateProgress(for: .model, event: .start, item:modelName)
         try await warmupModel()
         progressTracker.updateProgress(for: .model, event: .end, item:modelName )
-        
+        try Task.checkCancellation()
+
         
         let totalDuration = (audioBook.audioFiles.reduce(0) { $0 + $1.duration })
         progressTracker.updateProgress(for: .transcribe,event: .start, total: totalDuration)

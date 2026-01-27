@@ -18,39 +18,37 @@ struct PersistedStoryAlignState : Codable {
     let alignedChapters:[AlignedChapter]?
     let xmlFileUpdateCompleted:Bool?
     let exportCompleted:Bool?
-    let stageRunTimes:[ProcessingStage:Range<Double>]
     
-    init?( with sessionConfig:SessionConfig ) throws {
-        if sessionConfig.runStage == .all || sessionConfig.runStage == .epub {
+    init?( with session:AlignmentSession, runStage:ProcessingStage ) throws {
+        if runStage == .all || runStage == .epub {
             return nil
         }
-        let url = sessionConfig.sessionDir.appendingPathComponent(filename)
+        let url = session.request.sessionDir.appendingPathComponent(filename)
         if !FileManager.default.fileExists(atPath: url.path) {
-            sessionConfig.logger.log( .warn, "No persisted state file found at '\(url.path)'. Rebuilding unspecified stages" )
+            session.logger.log( .warn, "No persisted state file found at '\(url.path)'. Rebuilding unspecified stages" )
             return nil
         }
         
-        sessionConfig.logger.log( .info, "Loading persisted state '\(url.path)'" )
+        session.logger.log( .info, "Loading persisted state '\(url.path)'" )
         let data = try Data(contentsOf: url)
         self = try JSONDecoder().decode(Self.self, from: data)
-        sessionConfig.logger.log( .info, "Completed persisted state restore" )
+        session.logger.log( .info, "Completed persisted state restore" )
     }
 }
 
 
 extension PersistedStoryAlignState {
-    init( epubDocument:EpubDocument?, audioBook:AudioBook?, transcriptions:[RawTranscription]?, alignedChapters:[AlignedChapter]?, xmlFileUpdateCompleted:Bool? = nil, exportCompleted:Bool? = nil, stageRunTimes:[ProcessingStage:Range<Double>] ) {
+    init( epubDocument:EpubDocument?, audioBook:AudioBook?, transcriptions:[RawTranscription]?, alignedChapters:[AlignedChapter]?, xmlFileUpdateCompleted:Bool? = nil, exportCompleted:Bool? = nil ) {
         self.epubDocument = epubDocument
         self.audioBook = audioBook
         self.transcriptions = transcriptions
         self.alignedChapters = alignedChapters
         self.xmlFileUpdateCompleted = xmlFileUpdateCompleted
         self.exportCompleted = exportCompleted
-        self.stageRunTimes = stageRunTimes
     }
     
-    func save( with sessionConfig:SessionConfig ) throws {
-        let url = sessionConfig.sessionDir.appendingPathComponent(filename)
+    func save( with session:AlignmentSession ) throws {
+        let url = session.request.sessionDir.appendingPathComponent(filename)
         if let _ = try? url.checkResourceIsReachable() {
             try FileManager.default.removeItem(at: url)
         }

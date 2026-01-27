@@ -9,18 +9,18 @@
 import Foundation
 import ZIPFoundation
 
-public struct EpubExporter : SessionConfigurable {
-    public init(sessionConfig: SessionConfig) {
-        self.sessionConfig = sessionConfig
+public struct EpubExporter : AlignmentSessionProviding {
+    public init(session: AlignmentSession) {
+        self.session = session
     }
-    public let sessionConfig:SessionConfig
+    public let session:AlignmentSession
     
     public func export (eBook:EpubDocument, to outputFile:URL) throws {
         logger.log(.info, "Exporting to: \(outputFile)" )
         
         let totalBytes = Int( try FileManager.default.du( eBook.unzippedURL ))
         
-        sessionConfig.progressTracker.updateProgress(for: .export, event: .start, total: totalBytes)
+        session.progressTracker.updateProgress(for: .export, event: .start, total: totalBytes)
         
         let folderURL = eBook.unzippedURL.standardizedFileURL
         if eBook.isEpub2 {
@@ -35,10 +35,12 @@ public struct EpubExporter : SessionConfigurable {
         let resourceKeys: [URLResourceKey] = [.isDirectoryKey]
         let enumerator = FileManager.default.enumerator(at: folderURL, includingPropertiesForKeys: resourceKeys)!
         try enumerator.compactMap { ($0 as? URL)?.standardizedFileURL }.forEach { fileURL in
+            try Task.checkCancellation()
+
             let resourceVals = try fileURL.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey] )
 
             defer {
-                sessionConfig.progressTracker.updateProgress(for: .export, increment: resourceVals.fileSize ?? 0, item:fileURL.lastPathComponent )
+                session.progressTracker.updateProgress(for: .export, increment: resourceVals.fileSize ?? 0, item:fileURL.lastPathComponent )
             }
             
             logger.log(.debug, "Processing \(fileURL)")
@@ -54,7 +56,7 @@ public struct EpubExporter : SessionConfigurable {
             try archive.addEntry(with: entryName, relativeTo: folderURL, compressionMethod: .deflate)
         }
         
-        sessionConfig.progressTracker.updateProgress(for: .export, event: .end )
+        session.progressTracker.updateProgress(for: .export, event: .end )
         
         logger.log(.info, "Export complete" )
     }

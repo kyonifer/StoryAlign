@@ -12,137 +12,6 @@ import whisper
 
 typealias WhisperCtx = OpaquePointer
 
-/*
-struct WhisperSegment : Hashable,Codable, TranscriptionSegment {
-    var tokens: [TranscriptionToken] { whisperTokens }
-    
-    var audioFile: AudioFile
-    var text: String
-    var start: TimeInterval
-    var end: TimeInterval
-    var whisperTokens:[WhisperToken] = []
-    var voiceLen = 0
-    var needsRepair:Bool = false
-    
-    var duration:TimeInterval {
-        end - start
-    }
-}
- */
-
-
-/*
- whisper_token id;  // token id
- whisper_token tid; // forced timestamp token id
-
- float p;           // probability of the token
- float plog;        // log probability of the token
- float pt;          // probability of the timestamp token
- float ptsum;       // sum of probabilities of all timestamp tokens
-
- // token-level timestamp data
- // do not use if you haven't computed token-level timestamps
- int64_t t0;        // start time of the token
- int64_t t1;        //   end time of the token
-
- // [EXPERIMENTAL] Token-level timestamps with DTW
- // do not use if you haven't computed token-level timestamps with dtw
- // Roughly corresponds to the moment in audio in which the token was output
- int64_t t_dtw;
-
- float vlen;
- */
-
-/*
-struct WhisperToken : Hashable, Codable, TranscriptionToken {
-    var dtw:TimeInterval
-    let tokenData:whisper_token_data
-    let tokenStr: String
-    
-    var text:String { tokenStr }
-    var start:TimeInterval { TimeInterval(tokenData.t0) / 100.0 }
-    var end:TimeInterval { TimeInterval(tokenData.t1) / 100.0 }
-
-
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(dtw)
-        hasher.combine(tokenStr)
-        hasher.combine(tokenData.id)
-        hasher.combine(tokenData.tid)
-        hasher.combine(tokenData.p)
-        hasher.combine(tokenData.plog)
-        hasher.combine(tokenData.pt)
-        hasher.combine(tokenData.ptsum)
-        hasher.combine(tokenData.t0)
-        hasher.combine(tokenData.t1)
-    }
-
-    static func ==(lhs: WhisperToken, rhs: WhisperToken) -> Bool {
-        return lhs.dtw       == rhs.dtw
-        && lhs.tokenStr  == rhs.tokenStr
-        && lhs.tokenData.id  == rhs.tokenData.id
-        && lhs.tokenData.tid == rhs.tokenData.tid
-        && lhs.tokenData.p   == rhs.tokenData.p
-        && lhs.tokenData.plog   == rhs.tokenData.plog
-        && lhs.tokenData.pt   == rhs.tokenData.pt
-        && lhs.tokenData.ptsum   == rhs.tokenData.ptsum
-        && lhs.tokenData.t0   == rhs.tokenData.t0
-        && lhs.tokenData.t1   == rhs.tokenData.t1
-    }
-    
-    enum CodingKeys: String, CodingKey {
-        case dtw
-        case tokenStr
-        case id
-        case tid
-        case p
-        case plog
-        case pt
-        case ptsum
-        case t0
-        case t1
-        case vlen
-    }
-    
-    init( dtw:TimeInterval, tokenData:whisper_token_data, tokenStr:String ) {
-        self.dtw = dtw
-        self.tokenData = tokenData
-        self.tokenStr = tokenStr
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        dtw = try container.decode(TimeInterval.self, forKey: .dtw)
-        tokenStr = try container.decode(String.self, forKey: .tokenStr)
-        let id = try container.decode(Int32.self, forKey: .id)
-        let tid = try container.decode(Int32.self, forKey: .tid)
-        let p = try container.decode(Float.self, forKey: .p)
-        let plog = try container.decode(Float.self, forKey: .plog)
-        let pt = try container.decode(Float.self, forKey: .pt)
-        let ptsum = try container.decode(Float.self, forKey: .ptsum)
-        let t0 = try container.decode(Int64.self, forKey: .t0)
-        let t1 = try container.decode(Int64.self, forKey: .t1)
-        let vlen = try container.decode(Float.self, forKey: .vlen)
-        tokenData = whisper_token_data(id: id, tid: tid, p: p, plog: plog, pt: pt, ptsum: ptsum, t0: t0, t1: t1, t_dtw: Int64(dtw*100), vlen:vlen)
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(dtw, forKey: .dtw)
-        try container.encode(tokenStr, forKey: .tokenStr)
-        try container.encode(tokenData.id, forKey: .id)
-        try container.encode(tokenData.tid, forKey: .tid)
-        try container.encode(tokenData.p, forKey: .p)
-        try container.encode(tokenData.plog, forKey: .plog)
-        try container.encode(tokenData.pt, forKey: .pt)
-        try container.encode(tokenData.ptsum, forKey: .ptsum)
-        try container.encode(tokenData.t0, forKey: .t0)
-        try container.encode(tokenData.t1, forKey: .t1)
-        try container.encode(tokenData.vlen, forKey: .vlen)
-    }
-
-}
-*/
 
 /*
 func tokenizeTranscript(_   ctx: OpaquePointer?, transcript: String,) -> Set<Int32> {
@@ -175,6 +44,10 @@ private let whisperLogitsFilterCallBack:whisper_logits_filter_callback = { (_ ct
 }
 */
 
+import os.lock
+
+
+
 private let logCallback:ggml_log_callback = { (log_level:ggml_log_level, text:UnsafePointer<Int8>?, userData:UnsafeMutableRawPointer?) in
     guard let userData else {
         return
@@ -183,7 +56,7 @@ private let logCallback:ggml_log_callback = { (log_level:ggml_log_level, text:Un
         return
     }
     
-    let sessionConfig = Unmanaged<SessionConfig>
+    let session = Unmanaged<AlignmentSession>
         .fromOpaque(userData).takeUnretainedValue()
     
     let str = String(cString:text)
@@ -207,15 +80,39 @@ private let logCallback:ggml_log_callback = { (log_level:ggml_log_level, text:Un
         }
     }()
     
-    sessionConfig.logger.log( logLevel, str )
+    session.logger.log( logLevel, str )
 }
 
-private func whisperCppAbortCallBack(_ ctx: UnsafeMutableRawPointer? ) -> Bool {
-   // return Task.isCancelled
-    return false
+/////////////
+final class WhisperCancelFlag: @unchecked Sendable {
+    private var lock = os_unfair_lock_s()
+    private var cancelled = false
+
+    func requestCancel() {
+        os_unfair_lock_lock(&lock)
+        cancelled = true
+        os_unfair_lock_unlock(&lock)
+    }
+
+    func isCancelled() -> Bool {
+        os_unfair_lock_lock(&lock)
+        let v = cancelled
+        os_unfair_lock_unlock(&lock)
+        return v
+    }
+}
+
+private func whisperCppAbortCallBack(_ userData: UnsafeMutableRawPointer? ) -> Bool {
+    guard let userData else {
+        return false
+    }
+    let whisperCancelFlag = Unmanaged<WhisperCancelFlag>
+        .fromOpaque(userData).takeUnretainedValue()
+    return whisperCancelFlag.isCancelled()
 }
 
 
+////////////////////
 private func whisperCppProgressCallBack(_ ctx: OpaquePointer?,_ state: OpaquePointer?, _ progress: Int32, _ userData: UnsafeMutableRawPointer?) {
     guard let userData else {
         return
@@ -225,13 +122,13 @@ private func whisperCppProgressCallBack(_ ctx: OpaquePointer?,_ state: OpaquePoi
     whisperProgressUpdater.updateProgress(percent: Int(progress))
 }
 
-class WhisperProgressUpdater : SessionConfigurable {
-    let sessionConfig:SessionConfig
+class WhisperProgressUpdater : AlignmentSessionProviding {
+    let session:AlignmentSession
     let audioFile:AudioFile
     var lastReportedProgress:TimeInterval = 0
     
-    init(sessionConfig: SessionConfig, audioFile: AudioFile, fullAudioDuration: TimeInterval,) {
-        self.sessionConfig = sessionConfig
+    init(session: AlignmentSession, audioFile: AudioFile, fullAudioDuration: TimeInterval,) {
+        self.session = session
         self.audioFile = audioFile
     }
     
@@ -248,12 +145,12 @@ class WhisperProgressUpdater : SessionConfigurable {
 
 
 
-func setupWhisperLogging( sessionConfig:SessionConfig ) {
-    let ptr = Unmanaged.passUnretained(sessionConfig).toOpaque()
+func setupWhisperLogging( session:AlignmentSession ) {
+    let ptr = Unmanaged.passUnretained(session).toOpaque()
     whisper_log_set(logCallback, ptr ) ;
 }
 
-struct WhisperTranscriber : Transcriber, SessionConfigurable {
+struct WhisperTranscriber : Transcriber, AlignmentSessionProviding {
     func buildTranscription(from rawTranscription: RawTranscription) throws -> Transcription {
         let hydratedSegments = rawTranscription.segments
         let segments = mergeZeroDurationSegments(hydratedSegments)
@@ -305,36 +202,50 @@ struct WhisperTranscriber : Transcriber, SessionConfigurable {
         return transcription
     }
     
-    let sessionConfig:SessionConfig
+    let session:AlignmentSession
     
     func warmupModel() async throws {
-        setupWhisperLogging( sessionConfig: sessionConfig )
-        let context = try WhisperContextPool.acquire( sessionConfig: sessionConfig )
+        setupWhisperLogging( session: session )
+        let context = try WhisperContextPool.acquire( session: session )
         WhisperContextPool.release(whisperContext: context)
     }
 
 
     func transcribe(audioFile: AudioFile , fullAudioDuration: TimeInterval) async throws -> RawTranscription {
-        let audioLoader = AudioLoaderFactory.audioLoader(for: sessionConfig )
+        let audioLoader = AudioLoaderFactory.audioLoader(for: session )
 
         logger.log(.debug, "\nBeginning decode of \(audioFile.filePath.lastPathComponent)" )
         let pcmSamples = try await audioLoader.decode(from: audioFile.filePath)
         logger.log( .debug, "Decode completed -- \(pcmSamples.count) samples")
 
-        setupWhisperLogging( sessionConfig: sessionConfig )
+        setupWhisperLogging( session: session )
 
-        let context = try WhisperContextPool.acquire( sessionConfig: sessionConfig )
+        let context = try WhisperContextPool.acquire( session: session )
 
-        let progressUpdater = WhisperProgressUpdater(sessionConfig: sessionConfig, audioFile: audioFile, fullAudioDuration: fullAudioDuration)
+        let progressUpdater = WhisperProgressUpdater(session: session, audioFile: audioFile, fullAudioDuration: fullAudioDuration)
         progressUpdater.updateProgress(percent: 0, event:.start)
+        
+        let cancelFlag = WhisperCancelFlag()
 
         let initialPrompt = ""
-        let fullParams = WhisperFullParams( withInitialPrompt:initialPrompt, whisperProgressUpdater: progressUpdater, sessionConfig:sessionConfig)
+        let fullParams = WhisperFullParams( withInitialPrompt:initialPrompt, whisperProgressUpdater: progressUpdater, cancelFlag: cancelFlag, session:session)
 
-        let transcription = try doTranscription(context: context, params: fullParams, pcmSamples: pcmSamples, audioFile:audioFile )
+        let transcription = try await withTaskCancellationHandler {
+            do {
+                let transcription = try doTranscription(context: context, params: fullParams, pcmSamples: pcmSamples, audioFile:audioFile )
+                progressUpdater.updateProgress(percent: 100, event:.update) // In case whisper didn't call for 100%
+                return transcription
+            }
+            catch let err {
+                if Task.isCancelled || cancelFlag.isCancelled() {
+                    throw CancellationError()
+                }
+                throw err
+            }
+        } onCancel: {
+            cancelFlag.requestCancel()
+        }
 
-        // In case whisper didn't call for 100%
-        progressUpdater.updateProgress(percent: 100, event:.update)
         WhisperContextPool.release(whisperContext: context)
 
         return transcription
@@ -625,7 +536,7 @@ extension WhisperTranscriber {
         }
         
         let badStamps = stamps.filter {
-            //if sessionConfig.granularity == .group && $0.timeConfidence > 0.04 {
+            //if session.granularity == .group && $0.timeConfidence > 0.04 {
                 //return false
             //}
             let expectedDur = Double($0.voiceLen) / Double(totalVlens) * segmentDuration
@@ -881,12 +792,12 @@ extension WhisperTranscriber {
 }
 
 
-class WhisperContext : SessionConfigurable {
-    let sessionConfig: SessionConfig
+class WhisperContext : AlignmentSessionProviding {
+    let session: AlignmentSession
     var ctx:OpaquePointer
     
-    init( withModelFile:String, params:WhisperContextParams, sessionConfig: SessionConfig ) throws {
-        self.sessionConfig = sessionConfig
+    init( withModelFile:String, params:WhisperContextParams, session: AlignmentSession ) throws {
+        self.session = session
         guard let ctx = whisper_init_from_file_with_params(withModelFile, params.params ) else {
             throw StoryAlignError("Unable to load whisper model")
         }
@@ -920,7 +831,7 @@ class WhisperFullParams {
     let initialPrompt:String
     let initialPromptCstr :UnsafeMutablePointer<CChar>?
     
-    init( withInitialPrompt:String, whisperProgressUpdater progressUpdater:WhisperProgressUpdater, sessionConfig:SessionConfig ) {
+    init( withInitialPrompt:String, whisperProgressUpdater progressUpdater:WhisperProgressUpdater, cancelFlag:WhisperCancelFlag, session:AlignmentSession ) {
         let maxThreads = max(1, min(8, ProcessInfo.processInfo.processorCount - 2))
         
         //paramsPtr = whisper_full_default_params_by_ref(WHISPER_SAMPLING_GREEDY)!
@@ -953,17 +864,20 @@ class WhisperFullParams {
         // 8 makes things better with larger models or when dtw is enabled
         // Actually lower beam sizes work better with the larger models it seems. need 7 or 8 for tiny and maybe base
         //paramsPtr.pointee.beam_search.beam_size = 7
-        paramsPtr.pointee.beam_search.beam_size = Int32(sessionConfig.whisperBeamSize)
+        paramsPtr.pointee.beam_search.beam_size = Int32(session.config.whisperBeamSize)
         //paramsPtr.pointee.beam_search.beam_size = 5
 
         //paramsPtr.pointee.beam_search.patience = 1.0
         //paramsPtr.pointee.temperature = 0.0
         
         paramsPtr.pointee.progress_callback = whisperCppProgressCallBack
-        let ptr = Unmanaged.passUnretained(progressUpdater).toOpaque()
-        paramsPtr.pointee.progress_callback_user_data = ptr
+        let progressUpdaterPtr = Unmanaged.passUnretained(progressUpdater).toOpaque()
+        paramsPtr.pointee.progress_callback_user_data = progressUpdaterPtr
         
         paramsPtr.pointee.abort_callback = whisperCppAbortCallBack
+        let cancelFlagPtr = Unmanaged.passUnretained(cancelFlag).toOpaque()
+        paramsPtr.pointee.abort_callback_user_data = cancelFlagPtr
+        
         
         //paramsPtr.pointee.logits_filter_callback = whisperLogitsFilterCallBack
         
@@ -1038,7 +952,7 @@ final class WhisperContextParams : @unchecked Sendable {
         paramsPtr.pointee
     }
     
-    init( sessionConfig:SessionConfig) {
+    init( session:AlignmentSession) {
         paramsPtr = whisper_context_default_params_by_ref()!
         //var params = paramsPtr.pointee
         
@@ -1052,7 +966,7 @@ final class WhisperContextParams : @unchecked Sendable {
         paramsPtr.pointee.use_gpu    = true;
         paramsPtr.pointee.flash_attn = true;
 
-        if sessionConfig.whisperDtw {
+        if session.config.whisperDtw {
             paramsPtr.pointee.flash_attn = false;
             paramsPtr.pointee.dtw_token_timestamps = true;
             paramsPtr.pointee.dtw_aheads_preset = WHISPER_AHEADS_TINY ;
@@ -1071,16 +985,16 @@ class WhisperContextPool {
     // Best not to cache these things as they act differently on subsequent uses on other threads. Still might be able to preload a pool for one-time use
     //nonisolated(unsafe) static var pool:[WhisperContext] = []
    
-    static func acquire( sessionConfig:SessionConfig ) throws -> WhisperContext {
+    static func acquire( session:AlignmentSession ) throws -> WhisperContext {
         let whisperContext = try Self.serialQueue.sync { () -> WhisperContext in
             //if !Self.pool.isEmpty {
             //return Self.pool.removeFirst()
             //}
-            let modelPath = sessionConfig.modelFile
-            let contextParams = WhisperContextParams( sessionConfig: sessionConfig)
-            sessionConfig.logger.log( .debug, "Loading whisper model from \(modelPath)")
-            let whisperContext = try  WhisperContext(withModelFile: modelPath, params: contextParams, sessionConfig: sessionConfig)
-            sessionConfig.logger.log( .debug, "Completed load from \(modelPath)\n\n")
+            let modelPath = session.config.modelFile
+            let contextParams = WhisperContextParams( session: session)
+            session.logger.log( .debug, "Loading whisper model from \(modelPath)")
+            let whisperContext = try  WhisperContext(withModelFile: modelPath, params: contextParams, session: session)
+            session.logger.log( .debug, "Completed load from \(modelPath)\n\n")
             
             return whisperContext
         }

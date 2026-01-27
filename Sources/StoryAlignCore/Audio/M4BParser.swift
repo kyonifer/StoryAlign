@@ -8,15 +8,15 @@
 import Foundation
 
 
-public struct M4BParser : SessionConfigurable {
-    public let sessionConfig: SessionConfig
-    public init(sessionConfig: SessionConfig) {
-        self.sessionConfig = sessionConfig
+public struct M4BParser : AlignmentSessionProviding {
+    public let session: AlignmentSession
+    public init(session: AlignmentSession) {
+        self.session = session
     }
 
     public func parse( url:URL, extractingInto rootPath:URL ) async throws -> AudioBook {
         
-        let audioLoader = AudioLoaderFactory.audioLoader(for:sessionConfig)
+        let audioLoader = AudioLoaderFactory.audioLoader(for:session)
         //let trackInfo = try await audioLoader.getTrackInfo(from: url)
         let chapters = try await audioLoader.getChapters(from: url)
         
@@ -36,6 +36,7 @@ public struct M4BParser : SessionConfigurable {
         
         progressTracker.updateProgress(for: .audio, event: .start, total: audioFiles.count)
         for audioFile in audioFiles {
+            try Task.checkCancellation()
             logger.log(.info, "Extracting \(audioFile.filePath)")
             try await audioLoader.extractAudio(from: url, using: audioFile )
             progressTracker.updateProgress(for: .audio, increment: 1, item:audioFile.filePath.lastPathComponent)

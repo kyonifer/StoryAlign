@@ -68,6 +68,13 @@ struct StoryAlignArgs: CliArgs {
         let url = URL(filePath:FileManager.default.currentDirectoryPath ).appendingPathComponent(nuFile)
         return url
     }
+    
+    var epubURL : URL {
+        URL(fileURLWithPath: ebook)
+    }
+    var audioBookURL : URL {
+        URL(fileURLWithPath: audioBook)
+    }
 }
 
 

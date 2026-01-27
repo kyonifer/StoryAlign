@@ -9,16 +9,18 @@ import Foundation
 import ZIPFoundation
 
 
-public struct EpubParser : SessionConfigurable {
-    public var sessionConfig: SessionConfig
+public struct EpubParser : AlignmentSessionProviding {
+    public var session: AlignmentSession
 
-    public init(sessionConfig:SessionConfig) {
-        self.sessionConfig = sessionConfig
+    public init(session:AlignmentSession) {
+        self.session = session
     }
     
     public func parse(url epubURL: URL ) async throws -> EpubDocument {
+        try Task.checkCancellation()
+
         let fileManager = FileManager.default
-        let tempDir = sessionConfig.sessionDir.appendingPathComponent(UUID().uuidString)
+        let tempDir = session.request.sessionDir.appendingPathComponent(UUID().uuidString)
         try fileManager.createDirectory(at: tempDir, withIntermediateDirectories: true)
         try fileManager.unzipItem(at: epubURL, to: tempDir)
         
@@ -32,7 +34,7 @@ public struct EpubParser : SessionConfigurable {
         let spine = try EpubSpineParser().parseSpine(from: opfData)
         let opfManifestItems = try EpubOpfManifestParser().parseManifest(from: opfData)
         
-        sessionConfig.progressTracker.updateProgress(for: .epub,  event:.start, total: opfManifestItems.count)
+        session.progressTracker.updateProgress(for: .epub,  event:.start, total: opfManifestItems.count)
 
         
         var docResources:Set<URL> = []
@@ -42,13 +44,15 @@ public struct EpubParser : SessionConfigurable {
 
 
         let manifest = try opfManifestItems.compactMap { (opfManifestItem) -> EpubManifestItem? in
+            try Task.checkCancellation()
+
             let itemName = nav?.title(for: opfManifestItem.href) ?? ncx?.title(for: opfManifestItem.href) ?? opfManifestItem.id
 
             guard let url = EpubOpfResolver.resolveHref(opfManifestItem.href, relativeTo: opfFullURL) else {
                 throw StoryAlignError("Cannot find manifest item content" )
             }
             defer {
-                sessionConfig.progressTracker.updateProgress(for: .epub,increment: 1, item:itemName )
+                session.progressTracker.updateProgress(for: .epub,increment: 1, item:itemName )
             }
             if opfManifestItem.mediaType != EpubMediaTypes.xhtmlXml {
                 logger.log( .info, "Ignoring nonXhtmlItem in manifest: \(opfManifestItem.id)")
@@ -65,7 +69,7 @@ public struct EpubParser : SessionConfigurable {
             }
             docResources.formUnion(itemResourceUrls)
             
-            let xhtmlSentences = try XHTMLTagger(sessionConfig: sessionConfig).getXHtmlSentences(from: xmlText)
+            let xhtmlSentences = try XHTMLTagger(session: session).getXHtmlSentences(from: xmlText)
 
             let spineItemIndex = spine.item(forIdRef: opfManifestItem.id)?.index ?? -1
 

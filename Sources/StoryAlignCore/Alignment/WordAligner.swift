@@ -22,8 +22,8 @@ struct Anchor {
     }
 }
 
-struct WordAligner : SessionConfigurable {
-    let sessionConfig: SessionConfig
+struct WordAligner : AlignmentSessionProviding {
+    let session: AlignmentSession
     
     // This is pretty high, but the iOS apps seem to skip highlighting words that are shorter than this duration.
     //let minimumHighlightDuration = 0.15
@@ -53,22 +53,23 @@ struct WordAligner : SessionConfigurable {
 }
 
 extension WordAligner {
-    func alignWords( in alignedChapters: [AlignedChapter] ) async -> [AlignedChapter] {
+    func alignWords( in alignedChapters: [AlignedChapter] ) async throws -> [AlignedChapter] {
         let totalWordCount = alignedChapters.reduce(0) { $0 + $1.alignedSentencesWordCount }
-        progressUpdate(0, totalWordCount: totalWordCount, event:.start)
+        progressTracker.updateProgress(for: .alignWords, event:.start, total: totalWordCount)
         
         let nThreads = sessionConfig.throttle ? 1 : 0
-        let wordChapters:[AlignedChapter] = await alignedChapters.asyncMap(concurrency: nThreads) {
-            alignWords(inChapter: $0)
+        let wordChapters:[AlignedChapter] = try await alignedChapters.asyncMap(concurrency: nThreads) {
+            try await alignWords(inChapter: $0)
         }
-        progressUpdate(0, event: .end)
+        progressTracker.updateProgress(for: .alignWords, event: .end)
         return wordChapters
     }
     
-    func alignWords( inChapter:AlignedChapter ) -> AlignedChapter {
+    func alignWords( inChapter:AlignedChapter ) async throws -> AlignedChapter {
         
-        let wordSentences = inChapter.alignedSentences.flatMap {
-            alignWords(inSentence: $0)
+        let wordSentences = try inChapter.alignedSentences.flatMap {
+            try Task.checkCancellation()
+            return alignWords(inSentence: $0)
         }
         
         let wordSentencesWithIds = wordSentences.enumerated().map { (index,alignedSentence) in
@@ -81,9 +82,6 @@ extension WordAligner {
         return alignedChapter
     }
     
-    func progressUpdate(_ incr:Int, totalWordCount:Int? = nil, event:ProgressStageEvent = .update ) {
-        sessionConfig.progressTracker.updateProgress(for: .alignWords, event:event, increment: incr, total: totalWordCount)
-    }
 }
 
 struct AlignedGroup {
@@ -127,7 +125,7 @@ extension WordAligner {
         logger.log( .debug, "Aligning words inSentence \(inSentence.description)")
         
         defer {
-            progressUpdate( inSentence.xhtmlSentenceWords.count )
+            progressTracker.updateProgress(for: .alignWords,  increment:inSentence.xhtmlSentenceWords.count)
         }
         
         let timeStamps = coalescePunctOnlyTimeStamps(timeStamps: inSentence.sentenceRange.timeStamps)

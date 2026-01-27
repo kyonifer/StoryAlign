@@ -9,83 +9,70 @@ import Foundation
 import ZIPFoundation
 import StoryAlignCore
 
+
+
 struct CliStoryAligner {
-    let sessionConfig:SessionConfig
-    var logger:Logger { sessionConfig.logger }
+    let session:AlignmentSession
+    var logger:Logger { session.logger }
+    var sessionConfig:AlignmentConfig { session.config }
 
-    func alignStory(epubPath: String, audioPath: String, outputURL: URL ) async throws -> AlignmentReport? {
-        let epubURL = URL(fileURLWithPath: epubPath)
-        let audioURL = URL(fileURLWithPath: audioPath)
-        var stageRunTimes:[ProcessingStage:Range<TimeInterval>]
-        var stageStartTme:TimeInterval
-
-        let persistedState = try PersistedStoryAlignState(with:sessionConfig)
-        stageRunTimes = persistedState?.stageRunTimes ?? [:]
+    func alignStory( alignmentSession:AlignmentSession, outputURL:URL, runStage:ProcessingStage ) async throws -> AlignmentReport? {
+        let persistedState = try PersistedStoryAlignState(with:session, runStage: runStage)
         
-        stageStartTme = Date().timeIntervalSinceReferenceDate
-        let (eBook,didRunEpub) = try await  loadOrParseEBook(from: epubURL, persistedState: persistedState )
+        let epubURL = alignmentSession.request.epubURL
+        let audioURL = alignmentSession.request.audioBookURLs.first!
+        
+        let (eBook,didRunEpub) = try await  loadOrParseEBook(from: epubURL, persistedState: persistedState , runStage: runStage)
         if didRunEpub {
-            stageRunTimes[.epub] =  stageStartTme ..< Date().timeIntervalSinceReferenceDate
-            try persistIfApplicable(stageRunTimes: stageRunTimes, eBook: eBook )
+            try persistIfApplicable( eBook: eBook )
         }
         
-        if sessionConfig.runStage < .audio {
+        if runStage < .audio {
             return nil
         }
-        stageStartTme = Date().timeIntervalSinceReferenceDate
-        let (audioBook,didRunAudio) = try await loadOrParseAudioBook(from: audioURL, extractingInto: eBook.opfURL.deletingLastPathComponent(), persistedState: persistedState )
+        let (audioBook,didRunAudio) = try await loadOrParseAudioBook(from: audioURL, extractingInto: eBook.opfURL.deletingLastPathComponent(), persistedState: persistedState, runStage: runStage)
         if didRunAudio {
-            stageRunTimes[.audio] =  stageStartTme ..< Date().timeIntervalSinceReferenceDate
-            try persistIfApplicable(stageRunTimes: stageRunTimes, eBook: eBook, audioBook: audioBook )
+            try persistIfApplicable(eBook: eBook, audioBook: audioBook )
         }
 
-        if sessionConfig.runStage < .transcribe {
+        if runStage < .transcribe {
             return nil
         }
-        stageStartTme = Date().timeIntervalSinceReferenceDate
-        let (transcriptions,didRunTranscribe) = try await loadOrTranscribe(audioBook:audioBook, eBook: eBook, persistedState: persistedState )
+        let (transcriptions,didRunTranscribe) = try await loadOrTranscribe(audioBook:audioBook, eBook: eBook, persistedState: persistedState, runStage: runStage )
         if didRunTranscribe {
-            stageRunTimes[.transcribe] = stageStartTme ..< Date().timeIntervalSinceReferenceDate
-            try persistIfApplicable(stageRunTimes: stageRunTimes, eBook: eBook, audioBook: audioBook , transcriptions: transcriptions)
+            try persistIfApplicable( eBook: eBook, audioBook: audioBook , transcriptions: transcriptions)
         }
         
-        if sessionConfig.runStage < .align {
+        if runStage < .align {
             return nil
         }
-        stageStartTme = Date().timeIntervalSinceReferenceDate
-        let (alignedChapters,didRunAlign) = try await loadOrAlign(ebook: eBook, audioBook: audioBook, transcriptions: transcriptions, persistedState: persistedState )
+        let (alignedChapters,didRunAlign) = try await loadOrAlign(ebook: eBook, audioBook: audioBook, transcriptions: transcriptions, persistedState: persistedState, runStage: runStage )
         if didRunAlign {
-            stageRunTimes[.align] =  stageStartTme ..< Date().timeIntervalSinceReferenceDate
-            try persistIfApplicable(stageRunTimes: stageRunTimes, eBook: eBook, audioBook: audioBook , transcriptions: transcriptions, alignedChapters: alignedChapters)
+            try persistIfApplicable( eBook: eBook, audioBook: audioBook , transcriptions: transcriptions, alignedChapters: alignedChapters)
         }
         
-        if sessionConfig.runStage < .xml {
+        if runStage < .xml {
             return nil
         }
-        if sessionConfig.runStage == .xml || !(persistedState?.xmlFileUpdateCompleted ?? false) {
+        if runStage == .xml || !(persistedState?.xmlFileUpdateCompleted ?? false) {
             logger.log(.timestamp, "Updating XML ... ")
-            stageStartTme = Date().timeIntervalSinceReferenceDate
-            try await EpubXmlUpdater(sessionConfig: sessionConfig).update(epub: eBook, audioBook: audioBook, alignedChapters: alignedChapters )
-            stageRunTimes[.xml] =  stageStartTme ..< Date().timeIntervalSinceReferenceDate
-
+            try await EpubXmlUpdater(session: session).update(epub: eBook, audioBook: audioBook, alignedChapters: alignedChapters )
             logger.log(.timestamp, "XML update complete.")
-            try persistIfApplicable(stageRunTimes: stageRunTimes, eBook: eBook, audioBook: audioBook , transcriptions: transcriptions, alignedChapters: alignedChapters, xmlFileUpdateCompleted: true)
+            try persistIfApplicable( eBook: eBook, audioBook: audioBook , transcriptions: transcriptions, alignedChapters: alignedChapters, xmlFileUpdateCompleted: true)
         }
         
-        if sessionConfig.runStage < .export {
+        if runStage < .export {
             return nil
         }
         
-        if sessionConfig.runStage == .export || !(persistedState?.exportCompleted ?? false) {
+        if runStage == .export || !(persistedState?.exportCompleted ?? false) {
             logger.log(.timestamp, "Exporting epub ... ")
-            stageStartTme = Date().timeIntervalSinceReferenceDate
-            try EpubExporter(sessionConfig: sessionConfig).export(eBook: eBook, to: outputURL )
-            stageRunTimes[.export] =  stageStartTme ..< Date().timeIntervalSinceReferenceDate
+            try EpubExporter(session: session).export(eBook: eBook, to: outputURL )
             logger.log(.timestamp, "Epub export complete")
-            try persistIfApplicable(stageRunTimes: stageRunTimes, eBook: eBook, audioBook: audioBook , transcriptions: transcriptions, alignedChapters: alignedChapters, xmlFileUpdateCompleted: true, exportCompleted:true)
+            try persistIfApplicable( eBook: eBook, audioBook: audioBook , transcriptions: transcriptions, alignedChapters: alignedChapters, xmlFileUpdateCompleted: true, exportCompleted:true)
         }
         
-        if sessionConfig.runStage < .report {
+        if runStage < .report {
             return nil
         }
         
@@ -93,13 +80,8 @@ struct CliStoryAligner {
             return nil
         }
 
-        stageStartTme = Date().timeIntervalSinceReferenceDate
-        stageRunTimes[.report] =  stageStartTme ..< Date().timeIntervalSinceReferenceDate
-        let reportBuilder = AlignmentReportBuilder(sessionConfig: sessionConfig, alignedChapters: alignedChapters, rawTranscriptions: transcriptions, stageRunTimes: stageRunTimes)
-        var rpt = reportBuilder.buildReport( epubPath: epubURL, audioPath: audioURL, outPath: outputURL)
-        stageRunTimes[.report] =  stageStartTme ..< Date().timeIntervalSinceReferenceDate
-        rpt.stageRunTimes = stageRunTimes
-
+        let reportBuilder = AlignmentReportBuilder(session: session, alignedChapters: alignedChapters, rawTranscriptions: transcriptions)
+        let rpt = try reportBuilder.buildReport( epubPath: epubURL, audioPath: audioURL, outPath: outputURL)
         
         return rpt
     }
@@ -108,54 +90,54 @@ struct CliStoryAligner {
 
 private extension CliStoryAligner {
     
-    private func loadOrParseEBook( from url:URL, persistedState: PersistedStoryAlignState?) async throws -> (epub:EpubDocument, didRun:Bool) {
-        if sessionConfig.runStage != .epub {
+    private func loadOrParseEBook( from url:URL, persistedState: PersistedStoryAlignState?, runStage:ProcessingStage) async throws -> (epub:EpubDocument, didRun:Bool) {
+        if runStage != .epub {
             if let ebook = persistedState?.epubDocument {
                 return (ebook,false)
             }
         }
         logger.log(.timestamp, "Parsing ebook ... ")
-        let epub = try await EpubParser(sessionConfig: sessionConfig).parse(url:url)
+        let epub = try await EpubParser(session: session).parse(url:url)
         logger.log(.timestamp, "Epub parsing complete")
         return (epub,true)
     }
     
-    private func loadOrParseAudioBook( from url:URL,  extractingInto:URL, persistedState: PersistedStoryAlignState? ) async throws -> (audioBook:AudioBook,didRun:Bool) {
-        if sessionConfig.runStage != .audio {
+    private func loadOrParseAudioBook( from url:URL,  extractingInto:URL, persistedState: PersistedStoryAlignState?, runStage:ProcessingStage) async throws -> (audioBook:AudioBook,didRun:Bool) {
+        if runStage != .audio {
             if let audiobook = persistedState?.audioBook {
                 return (audiobook, false)
             }
         }
         logger.log(.timestamp, "Parsing audio ... ")
-        let audioBook = try await M4BParser(sessionConfig: sessionConfig).parse(url: url, extractingInto: extractingInto)
+        let audioBook = try await M4BParser(session: session).parse(url: url, extractingInto: extractingInto)
         logger.log(.timestamp, "Audio extraction complete")
         return (audioBook, true)
     }
     
-    private func loadOrTranscribe( audioBook: AudioBook, eBook: EpubDocument, persistedState: PersistedStoryAlignState? ) async throws -> (rawTranscription:[RawTranscription], didRun:Bool) {
+    private func loadOrTranscribe( audioBook: AudioBook, eBook: EpubDocument, persistedState: PersistedStoryAlignState?, runStage:ProcessingStage ) async throws -> (rawTranscription:[RawTranscription], didRun:Bool) {
         
-        if sessionConfig.runStage != .transcribe {
+        if runStage != .transcribe {
             if let transcriptions = persistedState?.transcriptions {
                 return (transcriptions,false)
             }
         }
         
         logger.log(.timestamp, "Starting transcription")
-        let transcriber = TranscriberFactory.transcriber(forSessionConfig: sessionConfig)
+        let transcriber = TranscriberFactory.transcriber(session: session)
         let transcriptions = try await transcriber.transcribe(audioBook: audioBook, for: eBook)
         logger.log(.timestamp, "Completed transcription")
         
         return (transcriptions,true)
     }
     
-    private func loadOrAlign( ebook:EpubDocument, audioBook: AudioBook, transcriptions:[RawTranscription], persistedState: PersistedStoryAlignState? )  async throws -> (alignedChapters:[AlignedChapter], didRun:Bool) {
-        if sessionConfig.runStage != .align {
+    private func loadOrAlign( ebook:EpubDocument, audioBook: AudioBook, transcriptions:[RawTranscription], persistedState: PersistedStoryAlignState?, runStage:ProcessingStage )  async throws -> (alignedChapters:[AlignedChapter], didRun:Bool) {
+        if runStage != .align {
             if let alignedChapters = persistedState?.alignedChapters {
                 return (alignedChapters,false)
             }
         }
         logger.log(.timestamp, "Starting alignment")
-        let alignedChapters = try await Aligner(sessionConfig: sessionConfig).align(ebook: ebook, audioBook: audioBook, rawTranscriptions: transcriptions)
+        let alignedChapters = try await Aligner(session: session).align(ebook: ebook, audioBook: audioBook, rawTranscriptions: transcriptions)
         logger.log(.timestamp, "Completed alignment")
 
         return (alignedChapters,true)
@@ -165,11 +147,9 @@ private extension CliStoryAligner {
 
 
 private extension CliStoryAligner {
-    func persistIfApplicable( stageRunTimes:[ProcessingStage:Range<TimeInterval>], eBook:EpubDocument?, audioBook:AudioBook? = nil , transcriptions:[RawTranscription]? = nil, alignedChapters:[AlignedChapter]? = nil, xmlFileUpdateCompleted:Bool? = nil, exportCompleted:Bool? = nil ) throws {
-        if sessionConfig.runStage == .all {
-            return
-        }
-        let persistedState = PersistedStoryAlignState( epubDocument: eBook, audioBook: audioBook, transcriptions: transcriptions, alignedChapters: alignedChapters, xmlFileUpdateCompleted: xmlFileUpdateCompleted, exportCompleted: exportCompleted, stageRunTimes: stageRunTimes)
-        try persistedState.save(with: sessionConfig)
+    func persistIfApplicable( eBook:EpubDocument?, audioBook:AudioBook? = nil , transcriptions:[RawTranscription]? = nil, alignedChapters:[AlignedChapter]? = nil, xmlFileUpdateCompleted:Bool? = nil, exportCompleted:Bool? = nil ) throws {
+
+        let persistedState = PersistedStoryAlignState( epubDocument: eBook, audioBook: audioBook, transcriptions: transcriptions, alignedChapters: alignedChapters, xmlFileUpdateCompleted: xmlFileUpdateCompleted, exportCompleted: exportCompleted)
+        try persistedState.save(with: session)
     }
 }

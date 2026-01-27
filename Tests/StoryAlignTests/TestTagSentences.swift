@@ -11,8 +11,8 @@ import SwiftSoup
 @testable import StoryAlignCore
 import Foundation
 
-fileprivate let sessionConfig = try! SessionConfig(sessionDir: nil, modelFile: "",  runStage: .transcribe, logger: TestsLogger(), audioLoaderType:.avfoundation,  reportType: .full)
-fileprivate let xmlTagger = XHTMLTagger(sessionConfig: sessionConfig)
+fileprivate let session = try! buildTestSession()
+fileprivate let xmlTagger = XHTMLTagger(session: session)
 
 func normalize( xml:String ) throws -> String {
     //let doc = try XMLDocument(xmlString: xml, options:.documentTidyXML)

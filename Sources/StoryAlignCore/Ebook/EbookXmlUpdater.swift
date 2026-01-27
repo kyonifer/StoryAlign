@@ -12,10 +12,10 @@
 import Foundation
 import SwiftSoup
 
-public struct EpubXmlUpdater : SessionConfigurable,Sendable {
-    public let sessionConfig: SessionConfig
-    public init(sessionConfig: SessionConfig) {
-        self.sessionConfig = sessionConfig
+public struct EpubXmlUpdater : AlignmentSessionProviding,Sendable {
+    public let session: AlignmentSession
+    public init(session: AlignmentSession) {
+        self.session = session
     }
     
     let cssStyle = """
@@ -73,12 +73,12 @@ extension EpubXmlUpdater {
                 }
             }
             logger.log( .info, "Updating \(manifestItem.id)")
-            let nuText = try await XHTMLTagger(sessionConfig: sessionConfig).tag(epub:inEbook, alignedChapter: chapter)
+            let nuText = try await XHTMLTagger(session: session).tag(epub:inEbook, alignedChapter: chapter)
             try nuText.write(to: filePath, atomically: true, encoding: .utf8)
             logger.log( .info, "\(manifestItem.id) update complete. ( \(index)/\(total) )")
             return( filePath, nuText)
         }
-        sessionConfig.progressTracker.updateProgress(for: .xml, event:.end )
+        progressTracker.updateProgress(for: .xml, event:.end )
     }
 
     func createMediaOverlays(for epub: EpubDocument, alignedChapters: [AlignedChapter]) throws -> [MediaOverlay] {
@@ -153,13 +153,16 @@ extension EpubXmlUpdater {
         
         //<dc:contributor id="id-2"></dc:contributor>
         //<meta refines="#id-2" property="role" scheme="marc:relators">bkp</opf:meta>
-        let idStr = "storyalign-contributor-id1"
-        let versionStr = "\(sessionConfig.toolName ?? "StoryAlign") v\(sessionConfig.version ?? "???")"
-        let contributor = try DomHelpers.buildElement( withName:"dc:contributor", attributes: [("id",idStr)], text: versionStr)
-        try metadata.appendChild(contributor)
-        
-        let refinesContributor = try DomHelpers.buildMeta( refines:idStr, property: "role", scheme: "marc:relators", text : "bkp" )
-        try metadata.appendChild(refinesContributor)
+        for (index,contributor) in sessionConfig.contributors.enumerated() {
+            let idStr = "storyalign-contributor-id\(index+1)"
+            //let versionStr = "\(sessionConfig.toolName ?? "StoryAlign") v\(sessionConfig.version ?? "???")"
+            let versionStr = contributor
+            let contributor = try DomHelpers.buildElement( withName:"dc:contributor", attributes: [("id",idStr)], text: versionStr)
+            try metadata.appendChild(contributor)
+            
+            let refinesContributor = try DomHelpers.buildMeta( refines:idStr, property: "role", scheme: "marc:relators", text : "bkp" )
+            try metadata.appendChild(refinesContributor)
+        }
     }
     
     

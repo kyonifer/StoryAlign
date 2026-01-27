@@ -72,27 +72,30 @@ class UsedOffets : @unchecked Sendable {
     }
 }
 
-public struct Aligner : SessionConfigurable, Sendable {
-    public let sessionConfig:SessionConfig
+public struct Aligner : AlignmentSessionProviding, Sendable {
+    public let session:AlignmentSession
     private let fuzzySearcher = FuzzySearcher()
     
 
-    public init(sessionConfig: SessionConfig) {
-        self.sessionConfig = sessionConfig
+    public init(session: AlignmentSession) {
+        self.session = session
     }
     
     public func align( ebook:EpubDocument, audioBook:AudioBook, rawTranscriptions:[RawTranscription] ) async throws -> [AlignedChapter] {
-        
+        try Task.checkCancellation()
+
         let manifestItems = try selectManifestItemsToAlign(in: ebook )
         let ebookSentenceCount = manifestItems.reduce(0) { $0 + ($1.xhtmlSentences.count) }
-        progressUpdate(0, epubSentenceCount:ebookSentenceCount, event:.start)
+        
+        
+        progressTracker.updateProgress(for: .align, event:.start, total: ebookSentenceCount)
         
         let rawSegs = rawTranscriptions.flatMap(\.segments)
         logger.log(.debug, "Raw segments" )
         rawSegs.enumerated().forEach { (index,seg) in
             logger.log(.debug, "Segment \(index): \(seg.description)", indentLevel: 1)
         }
-        let transcriber = TranscriberFactory.transcriber(forSessionConfig: sessionConfig)
+        let transcriber = TranscriberFactory.transcriber(session: session)
         let transcriptions = try rawTranscriptions.map { try transcriber.buildTranscription(from: $0) }
         
         let allChapterSentences = ebook.manifest.flatMap { $0.xhtmlSentences }
@@ -104,6 +107,8 @@ public struct Aligner : SessionConfigurable, Sendable {
         logger.log(.debug, "Transcription timeline Hasdups \(fullTranscription.wordTimeline.hasDuplicateConsecutiveSpans())" )
         logger.log(.debug, "Transcription timeline hasOverlaps \(fullTranscription.wordTimeline.hasOverlaps)" )
         
+        try Task.checkCancellation()
+
         let usedTranscriptionOffsets = UsedOffets(count: ebook.manifest.count)
 
         let nThreads = sessionConfig.throttle ? 1 : 0
@@ -116,6 +121,10 @@ public struct Aligner : SessionConfigurable, Sendable {
             return alignedItem
         }
             .sorted { $0.manifestItem.spineItemIndex < $1.manifestItem.spineItemIndex }
+        
+
+        try Task.checkCancellation()
+
 
         
         // This gives another try at chapters that were skipped because they couldn't be found with the course ngramIndex. This tries again with the finer search, but it can be faster since the window is much smaller as the usedOffsets is filled in now.
@@ -124,11 +133,11 @@ public struct Aligner : SessionConfigurable, Sendable {
            
             let manifestItem = alignedItem.manifestItem
             guard let nuItem = try align(manifestItem: manifestItem, withTranscription: fullTranscription, usedOffsets: usedTranscriptionOffsets, transcriptionNGramIndex: nil ) else {
-                progressUpdate(manifestItem.xhtmlSentences.count)
+                progressTracker.updateProgress(for: .align, increment: manifestItem.xhtmlSentences.count)
                 return alignedItem
             }
             if nuItem.isEmpty {
-                progressUpdate(manifestItem.xhtmlSentences.count)
+                progressTracker.updateProgress(for: .align, increment: manifestItem.xhtmlSentences.count)
                 return alignedItem
             }
             usedTranscriptionOffsets.markUsed(index: manifestItem.spineItemIndex, start: nuItem.transcriptionStartOffset ?? 0, end: nuItem.transcriptionEndOffset ?? 0)
@@ -136,7 +145,7 @@ public struct Aligner : SessionConfigurable, Sendable {
         }
             .sorted { $0.manifestItem.spineItemIndex < $1.manifestItem.spineItemIndex }
 
-        
+        try Task.checkCancellation()
         
         // Final pass
         // This looks for cases where chapterStart was too far into the chapter. It then tries to align those sentences starting from the end of the previous chapter. This can correct the missed alignments better than interpolation. Except for the case where there's stuff in the transcription in between chapters.
@@ -187,13 +196,13 @@ public struct Aligner : SessionConfigurable, Sendable {
         }
         
         let refined = try finalize(alignedItems: alignedItems, transcription: fullTranscription)
-        progressUpdate(0, event:.end)
+        progressTracker.updateProgress(for: .align, event: .end)
 
         if !sessionConfig.granularity.useWordTokenizer {
             return refined
         }
         
-        let wordAlignedChapters = await WordAligner(sessionConfig: sessionConfig).alignWords(in: refined)
+        let wordAlignedChapters = try await WordAligner(session: session).alignWords(in: refined)
         // Need to do this so misalignments don't cause epubcheck to fail
         let refinedWordAlignedChapters = wordAlignedChapters.map {
             let nuSentences = expandEmptySentenceRanges(alignedSentences: $0.alignedWords, segments:fullTranscription.segments).0
@@ -348,7 +357,7 @@ extension Aligner {
 
         let validAlignedChapters = dropOutOfOrderEarly(alignedItems: alignedItems)
         
-        let refinedAlignedItems = validAlignedChapters.enumerated().map { (index,alignedItem) in
+        let refinedAlignedItems = try validAlignedChapters.enumerated().map { (index,alignedItem) in
             if alignedItem.isEmpty || alignedItem.alignedSentences.isEmpty {
                 return alignedItem
             }
@@ -356,7 +365,7 @@ extension Aligner {
 
             let doRefine = { (alignedItem:AlignedChapter ) -> AlignedChapter in
                 //let chapterSentences = try normalize(sentences: alignedItem.manifestItem.xhtmlSentences)
-                let (refined,rebuilt) = refine(alignSentences: alignedItem.alignedSentences, lastSentenceRange:lastSentenceRange, transcription:transcription, xhtmlSentences: alignedItem.manifestItem.xhtmlSentences)
+                let (refined,rebuilt) = try refine(alignSentences: alignedItem.alignedSentences, lastSentenceRange:lastSentenceRange, transcription:transcription, xhtmlSentences: alignedItem.manifestItem.xhtmlSentences)
                 lastSentenceRange = refined.last?.sentenceRange
                 return alignedItem.with(alignedSentences: refined, rebuiltSentences: rebuilt)
             }
@@ -364,21 +373,21 @@ extension Aligner {
             
             let firstSentence = alignedItem.alignedSentences.first!
             if firstSentence.sentenceId != 0 {
-                return doRefine(alignedItem)
+                return try doRefine(alignedItem)
             }
             
             guard let last = lastSentenceRange else {
                 firstSentence.sentenceRange.start = 0
-                return doRefine(alignedItem)
+                return try doRefine(alignedItem)
             }
             
             if firstSentence.sentenceRange.audioFile.filePath == last.audioFile.filePath  {
                 last.end = firstSentence.sentenceRange.start
-                return doRefine(alignedItem)
+                return try doRefine(alignedItem)
             }
             last.end = last.audioFile.duration
             firstSentence.sentenceRange.start = 0
-            return doRefine(alignedItem)
+            return try doRefine(alignedItem)
         }
         lastSentenceRange?.end = lastSentenceRange?.audioFile.duration ?? 0
         
@@ -596,10 +605,7 @@ private extension Aligner {
 }
 
 extension Aligner {
-    func progressUpdate(_ incr:Int, epubSentenceCount:Int? = nil, event:ProgressStageEvent = .update) {
-        progressTracker.updateProgress(for: .align, event: event, increment: incr, total: epubSentenceCount)
-    }
-    
+
     func alignSentences( manifestItemName:String, chapterStartSentence: Int, xhtmlSentences: [String], transcription: Transcription, startingTransOffset: Int ) throws -> (alignedSentences: [AlignedSentence], skippedSentences:[SkippedSentence], transcriptionOffset: Int) {
         var alignedSentences: [AlignedSentence] = []
         var skippedSentences:[SkippedSentence] = []
@@ -645,6 +651,8 @@ extension Aligner {
         var lastMatchEnd = startingTransOffset
 
         while sentenceIndex < filteredChapterSentences.count {
+            try Task.checkCancellation()
+
             guard transcriptionWindowIndex < transcriptionSentences.count else {
                 break
             }
@@ -835,7 +843,7 @@ extension Aligner {
             let sentenceRange = SentenceRange(id: sentenceId, start: start, end: endValue, audioFile: audiofile, timeStamps: timeStamps)
             let alignedSentence = AlignedSentence(xhtmlSentence: xhtmlSentences[sentenceId], sentenceId: sentenceId, sentenceRange: sentenceRange, matchText: foundMatch?.match, matchOffset: foundMatch?.index, matchType: foundMatch?.matchType, sharedTimeStamp: sharedTimeStamp)
             alignedSentences.append(alignedSentence)
-            progressUpdate(1)
+            progressTracker.updateProgress(for: .align, increment: 1)
 
             notFound = 0
             //lastMatchEnd = matchEndOffset
@@ -1017,81 +1025,6 @@ extension Aligner {
         let endIndex = haystack.index(startIndex, offsetBy: joinedWords.count - leadingPunctCount)
         return startIndex..<endIndex
     }
-    /*
-    func rangeExactMatchIgnoringAllPunctuation(in haystack: String, query: String) -> Range<String.Index>? {
-        let endPunctCount = query.reversed().prefix { $0.isPunctuation }.count
-        let leadPunctCount = query.prefix { $0.isPunctuation }.count
-        let core = String(query.dropFirst(leadPunctCount).dropLast(endPunctCount))
-
-        var h = haystack.startIndex
-        while h < haystack.endIndex && (haystack[h].isPunctuation || haystack[h].isWhitespace) {
-            h = haystack.index(after: h)
-        }
-        
-        //let pattern = "^\\s*[[:punct:]]{0,\(leadPunctCount)}\(escapedCore)[[:punct:]]{0,\(endPunctCount)}"
-        let hayStackChars = Array(haystack[h...])
-        var hayStackOffset = 0
-        
-        let coreChars = Array(core)
-        for (coreCharIndex, coreChar) in coreChars.enumerated() {
-            if hayStackOffset >= hayStackChars.count {
-                if coreChar.isPunctuation {
-                    continue
-                }
-                return nil
-            }
-            
-            let haystackChar = hayStackChars[hayStackOffset]
-            if haystackChar == coreChar {
-                hayStackOffset += 1
-                continue
-            }
-            if coreChar.isPunctuation && haystackChar.isPunctuation {
-                hayStackOffset += 1
-                continue
-            }
-            if coreChar.isWhitespace && haystackChar.isWhitespace {
-                hayStackOffset += 1
-                continue
-            }
-            if haystackChar.isPunctuation {
-                hayStackOffset += 1
-                continue
-            }
-            if coreChar.isPunctuation {
-                continue
-            }
-            
-            if coreChar.isWhitespace && coreCharIndex > 0 && coreChars[coreCharIndex-1].isPunctuation  {
-                continue
-            }
-
-            if hayStackOffset > 0 && hayStackChars[hayStackOffset-1].isPunctuation {
-                while hayStackOffset < hayStackChars.count && hayStackChars[hayStackOffset].isWhitespace {
-                    hayStackOffset += 1
-                }
-                if hayStackOffset < hayStackChars.count && hayStackChars[hayStackOffset] == coreChar {
-                    hayStackOffset += 1
-                }
-                continue
-            }
-
-            return nil
-        }
-
-        let startHAfterPunct = h
-        h = haystack.index(h, offsetBy: hayStackOffset)
-        if h == haystack.endIndex {
-            return startHAfterPunct..<h
-        }
-        
-        let maxH = haystack.index(h, offsetBy: endPunctCount, limitedBy: haystack.endIndex) ?? haystack.endIndex
-        while h < haystack.endIndex && (haystack[h].isPunctuation && h < maxH ) {
-            h = haystack.index(after: h)
-        }
-        
-        return startHAfterPunct..<h
-    }*/
 
     // Binary search helper: finds the first index in `timeline` where predicate is true.
     private func lowerBound(in timeline: [WordTimeStamp], where predicate: (WordTimeStamp) -> Bool) -> Int {
@@ -1200,8 +1133,8 @@ extension Aligner {
         "[_MISSING_TIMESTAMP_IDENTIFIER_]"
     }
     
-    func refine( alignSentences:[AlignedSentence], lastSentenceRange:SentenceRange?, transcription:Transcription, xhtmlSentences:[String] ) -> (all:[AlignedSentence], rebuilt:[AlignedSentence]) {
-        let interpolated = interpolateSentenceRanges(alignedSentences: alignSentences, xhtmlSentences: xhtmlSentences, lastSentenceRange: lastSentenceRange)
+    func refine( alignSentences:[AlignedSentence], lastSentenceRange:SentenceRange?, transcription:Transcription, xhtmlSentences:[String] ) throws -> (all:[AlignedSentence], rebuilt:[AlignedSentence]) {
+        let interpolated = try interpolateSentenceRanges(alignedSentences: alignSentences, xhtmlSentences: xhtmlSentences, lastSentenceRange: lastSentenceRange)
         let withOffsets = fillInOffsets(interpolated, using: transcription.wordTimeline)
         let (expanded, rebuilt) = expandEmptySentenceRanges(alignedSentences: withOffsets, segments: transcription.segments)
         return (expanded, rebuilt)
@@ -1242,7 +1175,7 @@ extension Aligner {
         return interpolatedSentences
     }
     
-    func interpolateSentenceRanges(alignedSentences: [AlignedSentence], xhtmlSentences:[String], lastSentenceRange: SentenceRange?) -> [AlignedSentence] {
+    func interpolateSentenceRanges(alignedSentences: [AlignedSentence], xhtmlSentences:[String], lastSentenceRange: SentenceRange?) throws -> [AlignedSentence] {
 
         if alignedSentences.isEmpty {
             return []
@@ -1279,12 +1212,14 @@ extension Aligner {
             if diff > 0 {
                 let interpolatedSentences = makeInterpolated(start: startPoint, duration: diff, startSentenceIndex: 0, count: count,xhtmlSentences: xhtmlSentences, audioFile: firstSentenceRange.audioFile)
                 interpolated.append(contentsOf: interpolatedSentences)
-                progressUpdate(interpolatedSentences.count)
+                progressTracker.updateProgress(for: .align, increment: interpolatedSentences.count)
             }
         }
         interpolated.append(firstAlignedSentence)
 
         for alignedSentence in sentences {
+            try Task.checkCancellation()
+
             let sentenceRange = alignedSentence.sentenceRange
             if interpolated.isEmpty {
                 interpolated.append(alignedSentence)
@@ -1330,7 +1265,8 @@ extension Aligner {
             
             let interpolatedSentences = makeInterpolated(start: startPoint, duration:diff, startSentenceIndex:lastAlignedSentence.sentenceId + 1 , count: missingCount, xhtmlSentences: xhtmlSentences, audioFile: gapAudioFile)
             interpolated += interpolatedSentences
-            progressUpdate(interpolatedSentences.count)
+            
+            progressTracker.updateProgress(for: .align, increment: interpolatedSentences.count)
             interpolated.append(currentSentence)
         }
         
@@ -1345,7 +1281,7 @@ extension Aligner {
         
         let interpolatedSentences = makeInterpolated(start:  last.sentenceRange.end, duration:0.25, startSentenceIndex:last.sentenceId + 1 , count: missingAtEnd, xhtmlSentences: xhtmlSentences, audioFile: last.sentenceRange.audioFile)
         interpolated += interpolatedSentences
-        progressUpdate(interpolatedSentences.count)
+        progressTracker.updateProgress(for: .align, increment: interpolatedSentences.count)
         
         return interpolated
     }

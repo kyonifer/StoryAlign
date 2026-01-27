@@ -42,7 +42,7 @@ extension FullBookTester {
 
 extension FullBookTester {
     
-    func buildSessionConfig( with testConfig:TestConfig, epubPath:String ) throws -> SessionConfig {
+    func buildSession( with testConfig:TestConfig, epubURL:URL, audioURL:URL ) throws -> AlignmentSession {
         let model =  {
             let modelName = testConfig.modelName
             if modelName.first == "/" {
@@ -56,14 +56,18 @@ extension FullBookTester {
         let logger =  CliLogger(minimumLevel: .warn)
         let progressUpdater = CliProgressUpdater(kind: .workflow)
         
-        let args = StoryAlignArgs( startChapter: testConfig.startChapter, endChapter: testConfig.endChapter , positionals: [epubPath] )
+        let args = StoryAlignArgs( startChapter: testConfig.startChapter, endChapter: testConfig.endChapter , positionals: [epubURL.path(), audioURL.path()] )
         let (startChapter, endChapter) = try StoryAlignChapterHelper.resolveStartAndEndIds(storyAlignArgs: args, logger: logger)
         
-        let sessionDir:String? = nil
         let audioLoaderType:AudioLoaderType = .avfoundation
-        let sessionConfig = try SessionConfig(sessionDir: sessionDir, modelFile: model, runStage: nil, logger:logger, audioLoaderType: audioLoaderType, reportType: .full, startChapter:startChapter, endChapter:endChapter, granularity: testConfig.granularity)
-        sessionConfig.addProgressListener(progressUpdater)
-        return sessionConfig
+        
+        let epubURL = args.epubURL
+        let config = AlignmentConfig(modelFile: model, audioLoaderType: audioLoaderType, reportType: .full, startChapter: startChapter, endChapter: endChapter, granularity: testConfig.granularity)
+        let req = try AlignmentRequest(epubURL: epubURL, audioBookURLs: [audioURL])
+        let session = AlignmentSession(request: req, config: config, logger: logger)
+        
+        session.addProgressListener(progressUpdater)
+        return session
     }
     
     func runTest( for bookName:String) async throws {
@@ -78,22 +82,17 @@ extension FullBookTester {
 
     
     func runTest( for bookName:String, testInfo:TestBookInfo, testConfig:TestConfig) async throws {
-        let epubPath = URL(fileURLWithPath: "\(testBookDir)/\(bookName)/\(bookName).epub")
-        let sessionConfig = try buildSessionConfig( with: testConfig, epubPath: epubPath.path())
-        
-        let shortModelName = testConfig.modelName.replacingOccurrences(of: ".bin", with: "").replacingOccurrences(of: "ggml-", with: "")
-        let granSfx = sessionConfig.granularity == .sentence ? "" : "_\(sessionConfig.granularity.rawValue)"
-        let sfx = "_narrated_\(shortModelName)\(granSfx)"
-
+        let epubURL = URL(fileURLWithPath: "\(testBookDir)/\(bookName)/\(bookName).epub")
+        let audioURL = URL(fileURLWithPath: "\(testBookDir)/\(bookName)/\(bookName).m4b")
         let fm = FileManager.default
-        if !fm.fileExists(atPath: epubPath.path()) {
+        if !fm.fileExists(atPath: epubURL.path()) {
             if let epubURL = testInfo.epubURL {
                 print( "Downloading test epub from: \(epubURL)" )
                 let data = try Data( contentsOf: epubURL)
-                try data.write(to: epubPath)
+                try data.write(to: epubURL)
             }
         }
-        if !fm.fileExists(atPath: epubPath.path()) {
+        if !fm.fileExists(atPath: epubURL.path()) {
             var msg = "No epub for \(bookName)"
             if let epubSource = testInfo.epubSource {
                 msg += " -- Download from \(epubSource)"
@@ -102,21 +101,19 @@ extension FullBookTester {
         }
         
         if let epubSha256 = testInfo.epubSha256 {
-            let calculatedSha256 = try runEpubStrip(epubPath,checksumOnly: true)
+            let calculatedSha256 = try runEpubStrip(epubURL,checksumOnly: true)
             if calculatedSha256 != epubSha256 {
                 throw XCTSkip("Epub SHA256 mismatch for \(bookName)")
             }
         }
-        
-        let audioPath = URL(fileURLWithPath: "\(testBookDir)/\(bookName)/\(bookName).m4b")
-        if !fm.fileExists(atPath: audioPath.path()) {
+        if !fm.fileExists(atPath: audioURL.path()) {
             if let audioBookURL = testInfo.audioBookURL {
                 print( "Downloading test audiobook from: \(audioBookURL)" )
                 let data = try Data( contentsOf: audioBookURL)
-                try data.write(to: audioPath)
+                try data.write(to: audioURL)
             }
         }
-        if !fm.fileExists(atPath: audioPath.path()) {
+        if !fm.fileExists(atPath: audioURL.path()) {
             var msg = "No audiobook for \(bookName)"
             if let audioSource = testInfo.audioBookSource {
                 msg += " -- Download from \(audioSource)"
@@ -124,22 +121,32 @@ extension FullBookTester {
             throw XCTSkip(msg)
         }
         
-        let outPath:URL = sessionConfig.sessionDir.appendingPathComponent("\(bookName)\(sfx).epub")
+        
+        let session = try buildSession( with: testConfig, epubURL: epubURL, audioURL:audioURL)
+        
+        let shortModelName = testConfig.modelName.replacingOccurrences(of: ".bin", with: "").replacingOccurrences(of: "ggml-", with: "")
+        let granSfx = session.config.granularity == .sentence ? "" : "_\(session.config.granularity.rawValue)"
+        let sfx = "_narrated_\(shortModelName)\(granSfx)"
+
+
+
+        //let outPath:URL = session.sessionDir.appendingPathComponent("\(bookName)\(sfx).epub")
         let expectedPath:URL = URL(fileURLWithPath: "\(testBookDir)/\(bookName)/expected")
         
         let expectedRptFile = expectedPath.appendingPathComponent("\(bookName)\(sfx).json")
         let expectedRpt = try JSONDecoder().decode(AlignmentReport.self, from: Data(contentsOf: expectedRptFile))
-        let storyAligner = CliStoryAligner(sessionConfig: sessionConfig)
-        let rpt = try await storyAligner.alignStory(epubPath: epubPath.path(), audioPath: audioPath.path(), outputURL: outPath)!
+        let storyAligner = StoryAligner()
+        let alignmentResult = try await storyAligner.alignStory(session: session)
         
-        try runEpubCheck(outPath)
+        try runEpubCheck(alignmentResult.alignedEpubURL)
         
-        let ckSum = try runEpubStrip(outPath)
+        let ckSum = try runEpubStrip(alignmentResult.alignedEpubURL)
         guard ckSum.trimmed() == testConfig.expectedSha256.trimmed() else {
             XCTFail( "Checksum mismatch for \(bookName)" )
             return
         }
 
+        let rpt = alignmentResult.report!
         let score = rpt.score
         let expectedScore = expectedRpt.score
         
@@ -156,7 +163,7 @@ extension FullBookTester {
             return
         }
         
-        sessionConfig.cleanup()
+        session.cleanup()
     }
     
     func runEpubStrip(_ file:URL, checksumOnly:Bool=false) throws -> String  {

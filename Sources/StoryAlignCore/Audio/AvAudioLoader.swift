@@ -10,7 +10,7 @@ import AVFoundation
 
 
 struct AvAudioLoader : AudioLoader {
-    let sessionConfig: SessionConfig
+    let session: AlignmentSession
 
     func getChapters(from url: URL) async throws -> [ChapterInfo] {
         let asset = AVURLAsset(url: url)

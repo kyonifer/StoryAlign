@@ -11,10 +11,11 @@ public extension Sequence where Element: Sendable {
     func asyncCompactMap<T: Sendable>(
         concurrency: Int = 1,
         _ transform: @escaping @Sendable (Element) async throws -> T?
-    ) async rethrows -> [T] {
+    ) async throws -> [T] {
         if concurrency == 1 {
             var out: [T] = []
             for el in self {
+                try Task.checkCancellation()
                 if let v = try await transform(el) {
                     out.append(v)
                 }
@@ -29,21 +30,32 @@ public extension Sequence where Element: Sendable {
         return try await withThrowingTaskGroup(of: (Int, T?).self) { group in
             let maxC = concurrency <= 0 ? elems.count : concurrency
             let batch = Swift.min(maxC, elems.count)
-
+            
             for _ in 0..<batch {
+                try Task.checkCancellation()
+
                 guard let (i, el) = iter.next() else { break }
                 group.addTask {
-                    (i, try await transform(el))
+                    try Task.checkCancellation()
+                    return (i, try await transform(el))
                 }
             }
 
-            while let (i, maybeV) = try await group.next() {
-                if let v = maybeV { buffer.append((i, v)) }
-                if let (j, el) = iter.next() {
-                    group.addTask {
-                        (j, try await transform(el))
+            do {
+                while let (i, maybeV) = try await group.next() {
+                    if let v = maybeV { buffer.append((i, v)) }
+                    
+                    try Task.checkCancellation()
+                    if let (j, el) = iter.next() {
+                        group.addTask {
+                            try Task.checkCancellation()
+                            return (j, try await transform(el))
+                        }
                     }
                 }
+            } catch {
+                group.cancelAll()
+                throw error
             }
 
             return buffer
@@ -55,7 +67,7 @@ public extension Sequence where Element: Sendable {
     func asyncMap<T: Sendable>(
         concurrency: Int = 1,
         _ transform: @escaping @Sendable (Element) async throws -> T
-    ) async rethrows -> [T] {
+    ) async throws -> [T] {
         try await asyncCompactMap(concurrency: concurrency) { el in
             try await transform(el)
         }

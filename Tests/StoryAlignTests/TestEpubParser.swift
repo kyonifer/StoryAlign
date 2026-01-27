@@ -12,9 +12,19 @@ import XCTest
 @testable import StoryAlignCore
 import Foundation
 
-fileprivate let sessionConfig = try! SessionConfig(sessionDir: nil, modelFile: "",  runStage: .transcribe, logger: TestsLogger(), audioLoaderType:.avfoundation,  reportType: .full)
-nonisolated(unsafe) fileprivate let epubParser = EpubParser(sessionConfig: sessionConfig)
-fileprivate let xmlUpdater = EpubXmlUpdater(sessionConfig: sessionConfig)
+
+func buildTestSession() throws -> AlignmentSession {
+    let epubUrl = URL(filePath: "")
+    let audioUrl = URL(filePath: "")
+    let request = try AlignmentRequest(epubURL: epubUrl, audioBookURLs: [audioUrl])
+    let cfg = AlignmentConfig(modelFile: "", audioLoaderType: .avfoundation,  reportType: .full)
+    return AlignmentSession(request: request, config: cfg,logger: TestsLogger())
+}
+
+
+fileprivate let session = try! buildTestSession()
+nonisolated(unsafe) fileprivate let epubParser = EpubParser(session: session)
+fileprivate let xmlUpdater = EpubXmlUpdater(session: session)
 
 class TestEpubParser: XCTestCase {
     let opfManifestItem = OpfManifestItem(id: "testId", href: "testHref", mediaType: nil, properties: nil)

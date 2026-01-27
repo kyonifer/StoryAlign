@@ -20,7 +20,7 @@ struct SfSpeechToken  {
 
 
 struct SfSpeechTranscriber : Transcriber {
-    let sessionConfig: SessionConfig
+    let session: AlignmentSession
 
     func buildTranscription(from rawTranscription: RawTranscription) throws -> Transcription {
         let wordTimeStamps = rawTranscription.segments.enumerated().flatMap { (segIndex, transcriptionSegment) in

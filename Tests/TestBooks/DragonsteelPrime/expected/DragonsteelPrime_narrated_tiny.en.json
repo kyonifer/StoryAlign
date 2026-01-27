@@ -97,7 +97,6 @@
   ],
   "modelName" : "ggml-tiny.en",
   "osVersion" : "macOS 26.2",
-  "outputPath" : "file:.\/Tests\/TestBooks\/DragonsteelPrime\/DragonsteelPrime_narrated_tiny.en.epub",
   "rebuiltSentences" : [
     {
       "chapterId" : "ch37.xhtml",
@@ -154,7 +153,7 @@
       ]
     }
   ],
-  "runtime" : 421.61135590076447,
+  "runtime" : 435.443737583,
   "score" : 99.45,
   "shortDurationSentences" : [
     {
@@ -611,37 +610,23 @@
   "slowPaceSentences" : [
 
   ],
-  "stageRunTimes" : {
-    "align" : [
-      790487799.818152,
-      790487859.67622
-    ],
-    "audio" : [
-      790487462.560856,
-      790487469.425044
-    ],
-    "epub" : [
-      790487456.768656,
-      790487462.560841
-    ],
-    "export" : [
-      790487861.981155,
-      790487878.380063
-    ],
-    "report" : [
-      790487878.380092,
-      790487884.577837
-    ],
-    "transcribe" : [
-      790487469.425052,
-      790487799.818146
-    ],
-    "xml" : [
-      790487859.676233,
-      790487861.981146
-    ]
-  },
-  "toolTitle" : "storyalign 1.1-dev",
+  "stageRunTimes" : [
+    "xml",
+    2.0934015,
+    "audio",
+    6.908558459,
+    "export",
+    16.84884275,
+    "align",
+    58.978934667,
+    "model",
+    0.161297125,
+    "transcribe",
+    343.970377042,
+    "epub",
+    5.576384375
+  ],
+  "toolTitle" : "storyalign v1.1-beta5-dev",
   "transcriptionStats" : {
     "averagePace" : 0.39915264535474754,
     "avgSecsPerVoiceLen" : 0.08802411507821305,

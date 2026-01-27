@@ -33,8 +33,8 @@ public enum Granularity: String , OrderedCaseIterable, Codable, Sendable {
 
 
 
-struct XHTMLTagger : SessionConfigurable {
-    let sessionConfig: SessionConfig
+struct XHTMLTagger : AlignmentSessionProviding {
+    let session: AlignmentSession
     
     static let dataSpaceAfterAttrName = "data-storyalign-space-after"
     

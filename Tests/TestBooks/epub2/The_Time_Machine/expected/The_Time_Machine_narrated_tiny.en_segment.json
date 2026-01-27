@@ -41,11 +41,10 @@
   ],
   "modelName" : "ggml-tiny.en",
   "osVersion" : "macOS 26.2",
-  "outputPath" : "file:.\/Tests\/TestBooks\/epub2\/The_Time_Machine\/The_Time_Machine_narrated_tiny.en_segment.epub",
   "rebuiltSentences" : [
 
   ],
-  "runtime" : 65.17280101776123,
+  "runtime" : 68.514662791,
   "score" : 99.9,
   "shortDurationSentences" : [
 
@@ -53,37 +52,25 @@
   "slowPaceSentences" : [
 
   ],
-  "stageRunTimes" : {
-    "align" : [
-      790487937.655829,
-      790487952.891218
-    ],
-    "audio" : [
-      790487892.429667,
-      790487893.256244
-    ],
-    "epub" : [
-      790487891.972803,
-      790487892.429653
-    ],
-    "export" : [
-      790487955.001713,
-      790487957.145657
-    ],
-    "report" : [
-      790487957.145682,
-      790487957.843448
-    ],
-    "transcribe" : [
-      790487893.256251,
-      790487937.655822
-    ],
-    "xml" : [
-      790487952.891233,
-      790487955.001703
-    ]
-  },
-  "toolTitle" : "storyalign 1.1-dev",
+  "stageRunTimes" : [
+    "xml",
+    2.101555542,
+    "alignWords",
+    0.734107625,
+    "epub",
+    0.436779833,
+    "audio",
+    0.879022625,
+    "align",
+    13.707036667,
+    "export",
+    2.132575709,
+    "transcribe",
+    44.87419925,
+    "model",
+    3.333472166
+  ],
+  "toolTitle" : "storyalign v1.1-beta5-dev",
   "transcriptionStats" : {
     "averagePace" : 0.3618725120889427,
     "avgSecsPerVoiceLen" : 0.08334415491180688,
