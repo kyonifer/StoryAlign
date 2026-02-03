@@ -53,7 +53,7 @@ struct EpubMetaInfoParser {
             }
             if elementName == "meta" {
                 if let property = attributeDict["property"] {
-                    if property.starts(with: "storyteller") {
+                    if property.lowercased() == "storyteller:media-overlays-modified" {
                         error = StoryAlignError( "It looks as those this epub has already been aligned by storyteller-platform. Please use a different epub file." )
                         parser.abortParsing()
                     }
