@@ -7,68 +7,54 @@
 //
 
 import Foundation
-import NaturalLanguage
+import Synchronization
 
 typealias FoundMatch =  (index: Int, match: String, matchType:SentenceMatchType)
 
-
-
 fileprivate let OFFSET_SEARCH_WINDOW_SIZE = 5000
 
-class UsedOffets : @unchecked Sendable {
-    private var mutex = pthread_mutex_t()
-    private var offsets:[(start:Int,end:Int)] = []
+final class UsedOffets : Sendable {
+    private let offsetsMutex: Mutex<[(start: Int, end: Int)]>
     
     init(count:Int) {
-        self.offsets = Array(0..<count).map { _ in (start:0, end:0) }
-        pthread_mutex_init(&mutex, nil)
+        let initial = Array(0..<count).map { _ in (start: 0, end: 0) }
+        self.offsetsMutex = Mutex(initial)
     }
-    
-    deinit {
-        pthread_mutex_destroy(&mutex)
-    }
-    
+
     func markUsed(index:Int, start:Int, end:Int) {
-        pthread_mutex_lock(&mutex)
-        defer {
-            pthread_mutex_unlock(&mutex)
+        offsetsMutex.withLock { arr in
+            arr[index] = (start: start, end: end)
         }
-        self.offsets[index] = (start:start, end:end)
     }
     
     func startsAfter( index:Int ) -> Int {
-        pthread_mutex_lock(&mutex)
-        defer {
-            pthread_mutex_unlock(&mutex)
-        }
-        var i = index - 1
-        while( i >= 0 ) {
-            let offset = offsets[i]
-            if offset.end != 0 {
-                return offset.end
+        offsetsMutex.withLock { offsetsArr in
+            var i = index - 1
+            while( i >= 0 ) {
+                let offset = offsetsArr[i]
+                if offset.end != 0 {
+                    return offset.end
+                }
+                if offset.start != 0 {
+                    return offset.start
+                }
+                i -= 1
             }
-            if offset.start != 0 {
-                return offset.start
-            }
-            i -= 1
+            return 0
         }
-        return 0
     }
     func endsBefore( index:Int ) -> Int {
-        pthread_mutex_lock(&mutex)
-        defer {
-            pthread_mutex_unlock(&mutex)
-        }
-        
-        var i = index + 1
-        while( i < offsets.count ) {
-            let offset = offsets[i]
-            if offset.start != 0 {
-                return offset.start
+        offsetsMutex.withLock { offsetsArr in
+            var i = index + 1
+            while( i < offsetsArr.count ) {
+                let offset = offsetsArr[i]
+                if offset.start != 0 {
+                    return offset.start
+                }
+                i += 1
             }
-            i += 1
+            return 0
         }
-        return 0
     }
 }
 

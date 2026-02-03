@@ -6,9 +6,8 @@
 //
 
 import Foundation
-import AVFoundation
-import NaturalLanguage
 import whisper
+import Synchronization
 
 typealias WhisperCtx = OpaquePointer
 
@@ -43,9 +42,6 @@ private let whisperLogitsFilterCallBack:whisper_logits_filter_callback = { (_ ct
     }
 }
 */
-
-import os.lock
-
 
 
 private let logCallback:ggml_log_callback = { (log_level:ggml_log_level, text:UnsafePointer<Int8>?, userData:UnsafeMutableRawPointer?) in
@@ -84,21 +80,17 @@ private let logCallback:ggml_log_callback = { (log_level:ggml_log_level, text:Un
 }
 
 /////////////
-final class WhisperCancelFlag: @unchecked Sendable {
-    private var lock = os_unfair_lock_s()
-    private var cancelled = false
+
+
+final class WhisperCancelFlag: Sendable {
+    private let cancelled = Atomic(false)
 
     func requestCancel() {
-        os_unfair_lock_lock(&lock)
-        cancelled = true
-        os_unfair_lock_unlock(&lock)
+        cancelled.store(true, ordering: .relaxed)
     }
 
     func isCancelled() -> Bool {
-        os_unfair_lock_lock(&lock)
-        let v = cancelled
-        os_unfair_lock_unlock(&lock)
-        return v
+        cancelled.load(ordering: .relaxed)
     }
 }
 
