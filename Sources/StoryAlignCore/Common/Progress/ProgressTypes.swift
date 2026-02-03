@@ -8,11 +8,21 @@
 import Foundation
 
 
+/// A callback interface for receiving progress updates.
+///
+/// Progress listeners are registered on an `AlignmentSession`. Each callback receives a `ProgressSnapshot`
+/// describing the current stage, what just happened (start/update/end), and the current counts/timing.
+///
 public protocol ProgressListener : Sendable {
     func show(_ progressSnapshot:ProgressSnapshot ) -> Void
 }
 
 
+/// Units for progress reporting.
+///
+/// A stage reports progress as `stageProgress` / `stageTotal` in one of these units.
+/// Not all stages have meaningful totals, so some stages use `.none`.
+///
 public enum ProgressUnit : Int, Sendable {
     case none = 0
     case bytes
@@ -25,6 +35,9 @@ public enum ProgressUnit : Int, Sendable {
 }
 
 
+
+/// The kind of update represented by a progress snapshot.
+///
 public enum ProgressStageEvent : Int, Sendable {
     case start
     case update
@@ -32,6 +45,11 @@ public enum ProgressStageEvent : Int, Sendable {
 }
 
 
+/// The alignment pipeline stages, in execution order.
+///
+/// Stages are planned up-front based on config (for example: reports can be omitted, and word alignment
+/// only runs for certain granularities).
+///
 public enum ProgressStage: String, OrderedCaseIterable, Codable, Sendable {
     case epub
     case audio
@@ -48,6 +66,7 @@ public enum ProgressStage: String, OrderedCaseIterable, Codable, Sendable {
     }
 }
 
+
 public extension ProgressStage {
     var unit: ProgressUnit {
         switch self {
@@ -62,6 +81,5 @@ public extension ProgressStage {
             case .report: return .none
         }
     }
-
 }
 

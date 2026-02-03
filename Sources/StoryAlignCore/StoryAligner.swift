@@ -2,13 +2,34 @@
 //  StoryAligner.swift
 //  StoryAlign
 //
-//  Created by Rich Waters on 1/25/26.
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Rich Waters
 //
 
 import Foundation
 
+/// storyalign’s main API for aligning ebooks & audiobook.
+///
+/// `StoryAligner` takes an `AlignmentSession` and runs the full pipeline:
+/// parse the epub, parse/extract the audiobook, transcribe, align, write media overlays,
+/// export the narrated epub, and optionally build a report.
+///
+///
 public struct StoryAligner {
     public init() {}
+    
+    /// Align an ebook with an audiobook and produce a narrated epub.
+    ///
+    ///
+    /// - Parameter session: The session describing the run: input URLs, the session directory, and config
+    ///   such as report type and transcription settings.
+    ///
+    /// - Returns: The URL of the narrated epub, plus an optional report (depending on `session.config.reportType`).
+    ///
+    /// - Throws: Any error (including task cancellation) encountered while parsing, transcribing, aligning, updating the epub, exporting,
+    ///   or building the report.
+    ///
+    ///
     public func alignStory( session:AlignmentSession) async throws -> AlignmentResult {
         let epubURL = session.request.epubURL
         let audioURL = session.request.audioBookURLs.first!
@@ -35,6 +56,11 @@ public struct StoryAligner {
     }
 }
 
+/// The result of an alignment run.
+///
+/// This always includes the output narrated epub URL. The report is
+/// nil when`AlignmentSession.config.reportType == .none`.
+///
 public struct AlignmentResult {
     public let alignedEpubURL:URL
     public let report:AlignmentReport?

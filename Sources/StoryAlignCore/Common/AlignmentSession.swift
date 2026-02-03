@@ -7,35 +7,41 @@
 
 import Foundation
 
-
-public extension ProcessInfo {
-    static var isXcodeEnv:Bool {ProcessInfo.processInfo.environment.keys.contains { $0.contains("XCODE") } }
-}
-
-public protocol AlignmentSessionProviding   {
-    var session:AlignmentSession { get }
-}
-extension AlignmentSessionProviding {
-    var logger:Logger { session.logger }
-    var progressTracker:ProgressTracker { session.progressTracker }
-    var sessionConfig:AlignmentConfig { session.config }
-}
-
-
+/// A single alignment run.
+///
+/// `AlignmentSession` bundles up the request (input files + session directory), the configuration knobs,
+/// logging, and progress tracking. It also owns cleanup of the session directory when the run completes.
+///
+/// In most cases, you create one session, run one alignment, then call `cleanup()`.
+///
 public final class AlignmentSession : Sendable {
     public let request: AlignmentRequest
     public let config: AlignmentConfig
     public let logger: Logger
+    let progressTracker: ProgressTracker
+
     
-    public init(request: AlignmentRequest, config: AlignmentConfig, logger: Logger ) {
+    /// Create a new session.
+    ///
+    /// - Parameters:
+    ///   - request: Input URLs and session directory info.
+    ///   - config: Configuration knobs for the run.
+    ///   - logger: Logger used for warnings/errors and any debug output.
+    ///
+    public init(request: AlignmentRequest, config: AlignmentConfig, logger: Logger = NullLogger() ) {
         self.request = request
         self.config = config
         self.logger = logger
         self.progressTracker = Self.buildProgressTracker(config: config, logger: logger)
     }
 
-    let progressTracker: ProgressTracker
-    
+    /// Finish progress tracking and remove the session directory if this session created it.
+    ///
+    /// If the caller provided `sessionDir` when building the request, `cleanup()` will leave it alone.
+    /// That leaves everything extracted and created in the sessionDir. That can be useful for debugging,
+    /// but it can add clutter quickly in other cases. If the library created a temp directory, `
+    /// cleanup()` will remove it.
+    ///
     public func cleanup() {
         progressTracker.finish()
         if !request.shouldRemoveSessionDir {
@@ -43,7 +49,26 @@ public final class AlignmentSession : Sendable {
         }
         try? FileManager.default.removeItem(at: request.sessionDir)
     }
-    
+}
+
+///
+/// Functions for adding and removing ProgresListeners to which progress is reported
+/// as the process is run
+///
+public extension AlignmentSession {
+    @discardableResult func addProgressListener( _ listener:ProgressListener ) -> Int {
+        return progressTracker.addListener(listener)
+    }
+
+    func removeProgressListener( handle:Int ) {
+        progressTracker.removeListener(handle: handle)
+    }
+}
+
+
+///////////
+
+private extension AlignmentSession {
     private static func buildProgressTracker(config:AlignmentConfig, logger:Logger) -> ProgressTracker {
         let alignmentStageUnit:ProgressUnit = config.granularity == .phrase ? .phrases : .sentences
         let plannedProgressStages = ProgressStage.orderedCases.filter { stage in
@@ -59,23 +84,33 @@ public final class AlignmentSession : Sendable {
     }
 }
 
-public extension AlignmentSession {
-    @discardableResult func addProgressListener( _ listener:ProgressListener ) -> Int {
-        return progressTracker.addListener(listener)
-    }
 
-    func removeProgressListener( handle:Int ) {
-        progressTracker.removeListener(handle: handle)
-    }
-}
+////////////////////////////////////////
+// MARK: AlignmentRequest
+//
 
-
+/// The inputs and working directory for an alignment run.
+///
+/// `AlignmentRequest` includes the ebook, one or more audiobook URLs, and a session directory used for
+/// intermediate files and persisted stage outputs.
+///
+/// Notes: Only a single audiobook URL is supported at this time. All others will be ignored
+///
 public struct AlignmentRequest : Sendable {
     public let epubURL:URL
     public let audioBookURLs:[URL]
     public let sessionDir: URL
     let shouldRemoveSessionDir: Bool
 
+    /// Create a request.
+    ///
+    /// - Parameters:
+    ///   - epubURL: Input EPUB.
+    ///   - audioBookURLs: One or more audiobook URLs.
+    ///   - sessionDir: Temporary storage location. Useful for debugging, but should be left nil in most cases
+    ///
+    /// - Throws: If the temp session directory cannot be created.
+    ///
     public init(epubURL:URL, audioBookURLs:[URL], sessionDir: String? = nil) throws {
         self.epubURL = epubURL
         self.audioBookURLs = audioBookURLs
@@ -94,6 +129,17 @@ public struct AlignmentRequest : Sendable {
 }
 
 
+////////////////////////////////////////
+// MARK: AlignmentConfig
+//
+
+/// Configuration knobs for a session.
+///
+/// This mirrors the important runtime flags from the CLI: model selection, audio loader, throttling,
+/// report selection, chapter range, and highlight granularity. Defaults are chosen to match the CLI and what seems to work
+/// best in practice.
+///
+///
 public struct AlignmentConfig : Sendable {
     public let modelFile:String
     public let audioLoaderType:AudioLoaderType
@@ -106,6 +152,21 @@ public struct AlignmentConfig : Sendable {
     public let endManifestItemId:String?
     public let granularity:Granularity
 
+    
+    /// Create a config.
+    ///
+    /// - Parameters:
+    ///   - modelFile: Whisper model `.bin` file.
+    ///   - audioLoaderType: Audio backend (defaults to Apple frameworks).
+    ///   - throttle: Reduce resource use.
+    ///   - whisperBeamSize: Beam size override. If nil, a default is chosen based on the model name.
+    ///   - whisperDtw: Enable DTW (experimental, defaults to false).
+    ///   - reportType: Whether to produce an alignment report and level of detail therein (defaults to `.none`).
+    ///   - startChapter: Optional start chapter (manifest item id). -- can improve performance & resuls
+    ///   - endChapter: Optional end chapter (manifest item id). -- can improve performance & resuls
+    ///   - granularity: Highlight granularity (defaults to sentence).
+    ///   - extraContributors: Additional contributor strings for produced epub.
+    ///
     public init(
         modelFile:String,
         audioLoaderType:AudioLoaderType = .avfoundation,
@@ -160,115 +221,18 @@ public struct AlignmentConfig : Sendable {
     }
 }
 
-/*
- public protocol sessionurable  {
-     var session:AlignmentSession { get }
- }
- extension sessionurable {
-     var logger:Logger { session.logger }
-     var progressTracker:ProgressTracker { session.progressTracker }
 
- }
- 
- public final class session : Sendable {
-    public let sessionDir:URL
-    public let modelFile:String
-    public let runStage: ProcessingStage
-    public let logger:Logger
-    public let audioLoaderType:AudioLoaderType
-    public let throttle:Bool
-    let progressTracker:ProgressTracker
-    private let shouldRemoveSessionDir: Bool
-    public let toolName:String?
-    public let version:String?
-    public let whisperBeamSize:Int
-    public let whisperDtw:Bool
-    public let reportType:ReportType
-    public let startManifestItemId:String?
-    public let endManifestItemId:String?
-    public let granularity:Granularity
 
-    var modelName:String {
-        URL(fileURLWithPath: modelFile).deletingPathExtension().lastPathComponent
-    }
-    
-    
-    public init(sessionDir: String?,
-                modelFile:String,
-                runStage:ProcessingStage?,
-                logger:Logger,
-                audioLoaderType:AudioLoaderType = .avfoundation,
-                throttle:Bool=false,
-                //progressUpdater:ProgressUpdater? = nil,
-                toolName:String? = nil,
-                version:String? = nil,
-                whisperBeamSize:Int? = nil,
-                whisperDtw:Bool? = false,
-                reportType:ReportType = .none,
-                startChapter:String? = nil,
-                endChapter:String? = nil,
-                granularity:Granularity = .sentence
-    ) throws {
-        self.runStage = runStage ?? .all
-        self.modelFile = modelFile
-        self.logger = logger
-        self.audioLoaderType = audioLoaderType
-        self.throttle = throttle
-        //self.progressUpdater = progressUpdater
-        self.toolName = toolName
-        self.version = version
-        self.whisperDtw = whisperDtw ?? false
-        self.reportType = reportType
-        self.startManifestItemId = startChapter
-        self.endManifestItemId = endChapter
-        self.granularity = granularity
-                
-        let alignmentStageUnit:ProgressUnit = granularity == .phrase ? .phrases : .sentences
-        let plannedProgressStages = ProgressStage.orderedCases.filter { stage in
-            if stage == .alignWords {
-                return !granularity.useWordTokenizer
-            }
-            if stage == .report {
-                return reportType != .none
-            }
-            return true
-        }
-        self.progressTracker = ProgressTracker(plannedStages: plannedProgressStages, alignmentStageUnit: alignmentStageUnit, logger: logger)
-
-        self.whisperBeamSize = {
-            if let beamSize = whisperBeamSize {
-                return beamSize
-            }
-            if modelFile.contains("tiny") {
-                return 7
-            }
-            if modelFile.contains("large") || modelFile.contains("medium") {
-                return 2
-            }
-            return 5  // whisper.cpp default
-        }()
-        
-
-        self.sessionDir = try {
-            if let sessionDir {
-                return URL(fileURLWithPath: sessionDir)
-            }
-            
-            let tempDir = FileManager.default.temporaryDirectory
-            let sessionDir = tempDir.appendingPathComponent("story_align_\(UUID().uuidString.prefix(12))", isDirectory: true)
-            try FileManager.default.createDirectory(at: sessionDir, withIntermediateDirectories: true)
-            return sessionDir
-        }()
-        self.shouldRemoveSessionDir = (sessionDir == nil)
-    }
-    
-    public func cleanup() {
-        self.progressTracker.finish()
-        if !shouldRemoveSessionDir {
-            return
-        }
-        try? FileManager.default.removeItem(at: sessionDir)
-    }
+/// A small convenience protocol for anything that already has an `AlignmentSession`.
+///
+/// Most of the core pipeline types hold onto a session. Conforming to this protocol lets them share
+/// common helpers like `logger` and `progressTracker` without threading those dependencies everywhere.
+public protocol AlignmentSessionProviding   {
+    var session:AlignmentSession { get }
+}
+extension AlignmentSessionProviding {
+    var logger:Logger { session.logger }
+    var progressTracker:ProgressTracker { session.progressTracker }
+    var sessionConfig:AlignmentConfig { session.config }
 }
 
-*/

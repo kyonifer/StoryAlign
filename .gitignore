@@ -10,4 +10,5 @@ Package.resolved
 .idea
 *.epub
 *.m4b
+**.xcworkspacedata
 

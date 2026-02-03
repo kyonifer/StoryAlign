@@ -247,9 +247,7 @@ extension Element {
         }.joined(separator: " ")
         return attrString
     }
-    
-    // This is just to get things closer to the order that StoryTeller-Platform uses when it emits xhtml. It's unnecessary, but it makes for cleaner diffs
-    //
+
     func sortAttributes(_ attributes:[Attribute]) throws -> [Attribute] {
         let origAttrKeysOrder = attributes.map { $0.getKey() }
         let attributesOrder = ["id", "href", "media-type", "media-overlay"]
