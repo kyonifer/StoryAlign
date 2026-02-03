@@ -64,6 +64,29 @@ public struct ProgressFormatter {
         return nil
     }
     
+    
+    public func stageTotalText(_ snapshot: ProgressSnapshot) -> String? {
+        guard snapshot.stageTotal != 0 else { return nil }
+        let countOverTot = format(count: snapshot.stageProgress, overTot: snapshot.stageTotal, unit: snapshot.unit)
+        return countOverTot.split(separator: "/").last.map(String.init)
+    }
+    
+    public func detailedStageText(_ snapshot: ProgressSnapshot) -> String {
+        let label = title(for: snapshot.stage)
+        
+        if snapshot.event == .end {
+            let completed = completedTitle(for: snapshot.stage)
+            guard let tot = stageTotalText(snapshot) else { return completed }
+            return "\(completed) \(tot)"
+        }
+        
+        guard snapshot.stageTotal != 0 else { return label }
+        guard snapshot.stageProgress != 0 else { return "\(label)..." }
+        
+        let countOverTot = format(count: snapshot.stageProgress, overTot: snapshot.stageTotal, unit: snapshot.unit)
+        return "\(label): \(countOverTot)"
+    }
+    
     public func title(for stage: ProgressStage) -> String {
         switch stage {
             case .epub: return "Parsing"

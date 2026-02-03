@@ -63,32 +63,19 @@ struct CliProgressUpdater : ProgressListener {
     }
     
     func showDetailed(_ snapshot: ProgressSnapshot) {
-
         let timeColumn  = 54
-
         let progressFormatter = ProgressFormatter()
-        let countOverTot = progressFormatter.format(count: snapshot.stageProgress, overTot: snapshot.stageTotal, unit: snapshot.unit)
 
         if snapshot.event == .end {
-            printStageEndDetail(snapshot: snapshot, countOverTot: countOverTot, timeColumn: timeColumn, formatter: progressFormatter)
+            printStageEndDetail(snapshot: snapshot, timeColumn: timeColumn, formatter: progressFormatter)
             return
         }
         if snapshot.stage == .model {
             singleLineProgress(lineWithElapsed(left: "Loading model '\(modelName(for: snapshot.item))' ...", timeColumn: timeColumn, elapsed: snapshot.stageRunTime))
             return
         }
-        //let item = itemString(for: progress)
-        let item = ""
-        let label = "\(progressFormatter.title(for: snapshot.stage))\(item)"
-        let left = {
-            if snapshot.stageTotal == 0 {
-                return label
-            }
-            if snapshot.stageProgress == 0 {
-                return label + "..."
-            }
-            return  "\(label): \(countOverTot)"
-        }()
+
+        let left = progressFormatter.detailedStageText(snapshot)
         singleLineProgress(lineWithElapsed(left: left, timeColumn: timeColumn, elapsed: snapshot.stageRunTime))
     }
     
@@ -103,16 +90,14 @@ struct CliProgressUpdater : ProgressListener {
     }
 
     
-    func printStageEndDetail( snapshot: ProgressSnapshot, countOverTot: String, timeColumn: Int, formatter: ProgressFormatter ) {
+    func printStageEndDetail( snapshot: ProgressSnapshot, timeColumn: Int, formatter: ProgressFormatter ) {
         if snapshot.stage == .model {
             print("\r\(lineWithElapsed(left: "Loaded model '\(modelName(for: snapshot.item))'", timeColumn: timeColumn, elapsed: snapshot.stageRunTime))")
             fflush(stdout)
             return
         }
         
-        let tot = countOverTot.split(separator: "/").last ?? ""
-        let completedTitle = formatter.completedTitle(for: snapshot.stage)
-        let left = snapshot.stageTotal == 0 ? completedTitle : "\(completedTitle) \(tot)"
+        let left = formatter.detailedStageText(snapshot)
         print("\r\(lineWithElapsed(left: left, timeColumn: timeColumn, elapsed: snapshot.stageRunTime ))")
     
         if snapshot.isFinalStage {
