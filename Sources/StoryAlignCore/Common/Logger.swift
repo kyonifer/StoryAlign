@@ -40,3 +40,31 @@ public extension Logger {
     }
 }
 
+
+public struct NullLogger:Logger, Sendable{
+    public init() {}
+    public func log(_ level: LogLevel, _ message: @autoclosure () -> String, file: String, function: String, line: Int, indentLevel: Int) {
+    }
+}
+
+public struct StderrLogger: Logger, Sendable {
+    public let minimumLevel: LogLevel
+
+    public init(minimumLevel: LogLevel = .info, isEnabled: Bool = true) {
+        self.minimumLevel = minimumLevel
+    }
+
+    public func log(
+        _ level: LogLevel = .info,
+        _ message: @autoclosure () -> String,
+        file: String = #file,
+        function: String = #function,
+        line: Int = #line,
+        indentLevel: Int = 0
+    ) {
+        guard level >= minimumLevel else { return }
+        let indent = String(repeating: " ", count: indentLevel * 2)
+        let msg = "\(indent)[\(level.rawValue.uppercased())] \(message())\n"
+        FileHandle.standardError.write(msg.data(using: .utf8) ?? Data())
+    }
+}
