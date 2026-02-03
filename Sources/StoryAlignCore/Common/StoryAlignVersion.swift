@@ -12,7 +12,7 @@ import Foundation
 /*
  * These lets are auto-filled by scripts/update_version.sh.  The Makefile uses the scripts to invoke changes. It would be nice if SPM prebuild plugins worked correctly, which would address the build issue, at least, but they don't.
  */
-fileprivate let storyAlignVersion = "1.1.0.5"
+fileprivate let storyAlignVersion = "1.1.0"
 ////////////////////////
 
 
