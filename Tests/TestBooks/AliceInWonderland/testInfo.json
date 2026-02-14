@@ -1,0 +1,17 @@
+{
+  "audioBookURL": "https://archive.org/download/alicesadventuresinwonderland_1902_librivox/AliceWonderland6_librivox.m4b",
+  "epubURL": "https://standardebooks.org/ebooks/lewis-carroll/alices-adventures-in-wonderland/john-tenniel/downloads/lewis-carroll_alices-adventures-in-wonderland_john-tenniel_advanced.epub",
+  "epubSha256": "d5efdb908c77995549a3eef790a849e28c3789c0fd421debacc5d580157ed33f",
+  "testConfigs": [
+    {
+      "modelName": "ggml-tiny.en.bin",
+      "granularity": "word:segment",
+      "expectedSha256": "9f8959483d7df9c61ccfc9e08130d6064d2f8147c443e1af0913b4d058a91c27"
+    },
+    {
+      "modelName": "ggml-tiny.en.bin",
+      "granularity": "phrase:sentence",
+      "expectedSha256": "9f8959483d7df9c61ccfc9e08130d6064d2f8147c443e1af0913b4d058a91c27"
+    }
+  ]
+}

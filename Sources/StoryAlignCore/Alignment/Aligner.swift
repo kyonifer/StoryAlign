@@ -70,9 +70,30 @@ public struct Aligner : AlignmentSessionProviding, Sendable {
     public func align( ebook:EpubDocument, audioBook:AudioBook, rawTranscriptions:[RawTranscription] ) async throws -> [AlignedChapter] {
         try Task.checkCancellation()
 
+
         let manifestItems = try selectManifestItemsToAlign(in: ebook )
-        let ebookSentenceCount = manifestItems.reduce(0) { $0 + ($1.xhtmlSentences.count) }
+        let expansionScope = sessionConfig.granularityExpansion?.scope
+        let (largeTokenItems,smallTokenItems):( [EpubManifestItem], [EpubManifestItem]? ) = try {
+            guard let expansionScope else {
+                return (manifestItems,nil)
+            }
+            let retokenizedManifestItems = try manifestItems.map { item in
+                guard let xmlData = item.xmlData else {
+                    return item
+                }
+                let xmlText = String( data: xmlData, encoding: .utf8) ?? ""
+                let sentences = try EpubXhtmlTextParser.getXHtmlSentences(from: xmlText, granularity: expansionScope)
+                let retokenizedItem = item.with(xhtmlSentences:sentences)
+                return retokenizedItem
+            }
+            return( retokenizedManifestItems, manifestItems )
+        }()
         
+        let largeSentenceCount = largeTokenItems.reduce(0) { $0 + ($1.xhtmlSentences.count) }
+        let smallSentenceCount = smallTokenItems?.reduce(0) { $0 + ($1.xhtmlSentences.count) }
+        let ebookSentenceCount = largeSentenceCount + (smallSentenceCount ?? 0)
+
+        //let ebookSentenceCount = manifestItems.reduce(0) { $0 + ($1.xhtmlSentences.count) }
         
         progressTracker.updateProgress(for: .align, event:.start, total: ebookSentenceCount)
         
@@ -84,7 +105,8 @@ public struct Aligner : AlignmentSessionProviding, Sendable {
         let transcriber = TranscriberFactory.transcriber(session: session)
         let transcriptions = try rawTranscriptions.map { try transcriber.buildTranscription(from: $0) }
         
-        let allChapterSentences = ebook.manifest.flatMap { $0.xhtmlSentences }
+        //let allChapterSentences = ebook.manifest.flatMap { $0.xhtmlSentences }
+        let allChapterSentences = largeTokenItems.flatMap { $0.xhtmlSentences }
         let longestSentenceLen = allChapterSentences.map { $0.count }.max()!
         let avgSentenceLen = Int( allChapterSentences.map { Double($0.count) }.average() )
         
@@ -93,9 +115,96 @@ public struct Aligner : AlignmentSessionProviding, Sendable {
         logger.log(.debug, "Transcription timeline Hasdups \(fullTranscription.wordTimeline.hasDuplicateConsecutiveSpans())" )
         logger.log(.debug, "Transcription timeline hasOverlaps \(fullTranscription.wordTimeline.hasOverlaps)" )
         
+        //let refined = try await align(manifestItems: manifestItems, fullTranscription: fullTranscription, transcriptionNgramIndex: transcriptionNgramIndex)
+        let refined = try await align(manifestItems: largeTokenItems, fullTranscription: fullTranscription, transcriptionNgramIndex: transcriptionNgramIndex)
+
+        if !sessionConfig.granularity.useWordTokenizer {
+            guard let smallTokenItems else {
+                progressTracker.updateProgress(for: .align, event: .end)
+                return refined
+            }
+            
+            let phraseChapters = try await align(manifestItems: smallTokenItems, fullTranscription: fullTranscription, transcriptionNgramIndex: transcriptionNgramIndex)
+            let combinedChapters = refined.enumerated().map { (index,largeItemChapter) in
+                let phraseChapter = phraseChapters[index]
+                let combinedChapter = phraseChapter.with( alignedSentences:largeItemChapter.alignedSentences, alignedWords:phraseChapter.alignedSentences)
+                return combinedChapter
+            }
+            progressTracker.updateProgress(for: .align, event: .end)
+            return combinedChapters
+            
+            /*
+             guard let expansion = sessionConfig.granularityExpansion,
+                   let scope = expansion.scope else {
+                 return refined
+             }
+            let retokenizedManifestItems = try refined.map { chapter in
+                let item = chapter.manifestItem
+                guard let xmlData = item.xmlData else {
+                    return item
+                }
+                let xmlText = String( data: xmlData, encoding: .utf8) ?? ""
+                let sentences = try EpubXhtmlTextParser.getXHtmlSentences(from: xmlText, granularity: scope)
+                let retokenizedItem = item.with(xhtmlSentences:sentences)
+                return retokenizedItem
+            }
+            
+            let sentenceChapters = try await align(manifestItems: retokenizedManifestItems, fullTranscription: fullTranscription, transcriptionNgramIndex: transcriptionNgramIndex)
+            let combinedChapters = refined.enumerated().map { (index,phraseChapter) in
+                let sentenceChapter = sentenceChapters[index]
+                let combinedChapter = phraseChapter.with( alignedSentences:sentenceChapter.alignedSentences, alignedWords:phraseChapter.alignedSentences)
+                return combinedChapter
+            }
+            return combinedChapters
+             */
+        }
+
+        progressTracker.updateProgress(for: .align, event: .end)
+
+        let totalWordCount = refined.reduce(0) { $0 + $1.alignedSentencesWordCount }
+        let wordMultiplier = expansionScope?.useWordTokenizer == true ? 2 : 1
+        progressTracker.updateProgress(for: .alignWords, event:.start, total: totalWordCount * wordMultiplier)
+        
+        let wordAlignedChapters = try await {
+            let wordAligner = WordAligner(session: session)
+            guard let expansion = sessionConfig.granularityExpansion,
+                  let scope = expansion.scope,
+                  scope.useWordTokenizer else {
+                return try await wordAligner.alignWords(in: refined, granularity:sessionConfig.granularity)
+            }
+            
+            let sentenceChapters = try await wordAligner.alignWords(in:refined, granularity: scope)
+            let wordChapters = try await wordAligner.alignWords( in:refined, granularity:sessionConfig.granularity)
+            
+            let combinedChapters = (0..<refined.count).map {
+                let refinedChapter = refined[$0]
+                let wordChapter = wordChapters[$0]
+                let sentenceChapter = sentenceChapters[$0]
+                let combinedChapter = refinedChapter.with( alignedSentences:sentenceChapter.alignedWords, alignedWords:wordChapter.alignedWords)
+                return combinedChapter
+            }
+            return combinedChapters
+        }()
+        
+        // Need to do this so misalignments don't cause epubcheck to fail
+        let refinedWordAlignedChapters = wordAlignedChapters.map {
+            let nuSentences = expandEmptySentenceRanges(alignedSentences: $0.alignedWords, segments:fullTranscription.segments).0
+            let nuAlignedItem = $0.with(alignedWords: nuSentences)
+            return nuAlignedItem
+        }
+        
+        progressTracker.updateProgress(for: .alignWords, event: .end)
+        
+        return refinedWordAlignedChapters
+    }
+    
+    func align( manifestItems: [EpubManifestItem], fullTranscription: Transcription , transcriptionNgramIndex:NGramIndex ) async throws -> [AlignedChapter] {
         try Task.checkCancellation()
 
-        let usedTranscriptionOffsets = UsedOffets(count: ebook.manifest.count)
+        guard let lastItem = manifestItems.reversed().first( where: { $0.spineItemIndex >= 0 } ) else {
+            return []
+        }
+        let usedTranscriptionOffsets = UsedOffets(count: lastItem.spineItemIndex+1)
 
         let nThreads = sessionConfig.throttle ? 1 : 0
         let firstPassAlignments:[AlignedChapter] = try await manifestItems.asyncCompactMap(concurrency: nThreads) { (manifestItem) -> AlignedChapter? in
@@ -182,21 +291,7 @@ public struct Aligner : AlignmentSessionProviding, Sendable {
         }
         
         let refined = try finalize(alignedItems: alignedItems, transcription: fullTranscription)
-        progressTracker.updateProgress(for: .align, event: .end)
-
-        if !sessionConfig.granularity.useWordTokenizer {
-            return refined
-        }
-        
-        let wordAlignedChapters = try await WordAligner(session: session).alignWords(in: refined)
-        // Need to do this so misalignments don't cause epubcheck to fail
-        let refinedWordAlignedChapters = wordAlignedChapters.map {
-            let nuSentences = expandEmptySentenceRanges(alignedSentences: $0.alignedWords, segments:fullTranscription.segments).0
-            let nuAlignedItem = $0.with(alignedWords: nuSentences)
-            return nuAlignedItem
-        }
-        
-        return refinedWordAlignedChapters
+        return refined
     }
     
     func selectManifestItemsToAlign( in epub:EpubDocument ) throws -> [EpubManifestItem] {
@@ -289,12 +384,14 @@ extension Aligner {
         
         if normalizedXhtmlSentences.isEmpty {
             logger.log(.info, "\(manifestItem.id) has no text; skipping")
+            progressTracker.updateProgress(for: .align, increment: manifestItem.xhtmlSentences.count)
             return nil
         }
         
         if normalizedXhtmlSentences.count < 2 {
             if (normalizedXhtmlSentences.first ?? "").split(separator: " ").count < 4 {
                 logger.log(.info, "\(manifestItem.id) has fewer than four words; skipping")
+                progressTracker.updateProgress(for: .align, increment: manifestItem.xhtmlSentences.count)
                 return nil
             }
         }
@@ -514,13 +611,10 @@ private extension Aligner {
         return nil
     }
     
-    //private func findBestOffset2( manifestItemId: String, epubChapterSentences: [String], transcription: Transcription, startsAfterOffset: Int, endsBeforeOffset: Int, index: NGramIndex ) -> (startSentence: Int, transcriptionOffset: Int)? {
     private func findBestOffset2( manifestItem: EpubManifestItem, epubChapterSentences: [String], transcription: Transcription, usedOffsets:UsedOffets, index: NGramIndex ) -> (startSentence: Int, transcriptionOffset: Int)? {
         let manifestItemId = manifestItem.id
         let transcriptionText = transcription.transcription
-        //let last = startsAfterOffset
         let textCount = transcriptionText.count
-        //let endOffset = endsBeforeOffset == 0 ? textCount : endsBeforeOffset
         
         for chapterSentenceIndex in stride(from: 0, to: epubChapterSentences.count, by: 3) {
             let sliceEnd = min(chapterSentenceIndex + 6, epubChapterSentences.count)
@@ -850,8 +944,6 @@ extension Aligner {
             }
         }
         
-        //exportTestJson(withAlignedSentences: alignedSentences, chapterSentences: sentences, skippedSentences: skippedSentences, transcription: transcription)
-
         return (alignedSentences, skippedSentences, lastMatchEnd)
     }
     
@@ -1478,7 +1570,7 @@ extension Aligner {
                 }
                 
                 // If the end time is not greater than the start time, adjust it.
-                if sentenceRange.end <= sentenceRange.start {
+                if sentenceRange.end.roundToMs() <= sentenceRange.start.roundToMs() {
                     sentenceRange.end = sentenceRange.start + 0.001
                     logger.log(.debug, "Expanded empty sentence range to avoid zero duration.")
                 }
