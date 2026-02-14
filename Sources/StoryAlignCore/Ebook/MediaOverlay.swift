@@ -11,6 +11,7 @@ struct MediaOverlay {
     let baseURL: URL
     let manifestItem: EpubManifestItem
     let sentenceRanges: [SentenceRange]
+    let sentenceTagPfx: String 
 
     var itemId: String {
         manifestItem.id + "_overlay"
@@ -43,9 +44,9 @@ struct MediaOverlay {
         """
 
         for sr in sentenceRanges {
-            let sid = "\(manifestItem.id)-sentence\(sr.id)"
-            let clipBegin = String(format: "%.3fs", sr.start)
-            let clipEnd = String(format: "%.3fs", sr.end)
+            let sid = "\(manifestItem.id)-\(sentenceTagPfx)\(sr.id)"
+            let clipBegin = String(format: "%.3fs", sr.start.roundToMs())
+            let clipEnd = String(format: "%.3fs", sr.end.roundToMs())
 
             xml += """
               <par id=\"\(sid)\">
