@@ -88,9 +88,9 @@ extension FullBookTester {
         let audioURL = URL(fileURLWithPath: "\(testBookDir)/\(bookName)/\(bookName).m4b")
         let fm = FileManager.default
         if !fm.fileExists(atPath: epubURL.path()) {
-            if let epubURL = testInfo.epubURL {
-                print( "Downloading test epub from: \(epubURL)" )
-                let data = try Data( contentsOf: epubURL)
+            if let downloadEpubUrl = testInfo.epubURL {
+                print( "Downloading test epub from: \(downloadEpubUrl)" )
+                let data = try Data( contentsOf: downloadEpubUrl)
                 try data.write(to: epubURL)
             }
         }
@@ -109,9 +109,9 @@ extension FullBookTester {
             }
         }
         if !fm.fileExists(atPath: audioURL.path()) {
-            if let audioBookURL = testInfo.audioBookURL {
-                print( "Downloading test audiobook from: \(audioBookURL)" )
-                let data = try Data( contentsOf: audioBookURL)
+            if let downloadAudioUrl = testInfo.audioBookURL {
+                print( "Downloading test audiobook from: \(downloadAudioUrl)" )
+                let data = try Data( contentsOf: downloadAudioUrl)
                 try data.write(to: audioURL)
             }
         }

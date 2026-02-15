@@ -44,6 +44,13 @@ doRunForConfig() {
 
     MODELNAME=$(jq -r '.modelName' <<< "$config")
     GRANULARITY=$(jq -r '.granularity' <<< "$config")
+    GRANULARITY_CFG=$(jq -r '.granularity // "sentence"' <<< "$config")
+    if [ "${GRANULARITY_CFG}" = "" ] || [ "${GRANULARITY_CFG}" = "sentence" ] ; then
+        GRANULARITY_CFG="sentence"
+    fi
+    GRANULARITY="${GRANULARITY_CFG}"
+
+
     START_CHAPTER=$(jq -r '.startChapter // empty' <<< "$config")
     END_CHAPTER=$(jq -r '.endChapter // empty' <<< "$config")
     #HIGHLIGHT=$(jq -r '.highlight' <<< "$config")
@@ -83,7 +90,7 @@ doRunForConfig() {
 
     checksum=`${EPUBSTRIP} ${NARRATED}.epub`
 
-    prev_checksum="$(jq -r --arg model "${MODELNAME}" '.testConfigs[]? | select(.modelName == $model) | .expectedSha256 // empty' "testInfo.json" | head -n1)"
+    prev_checksum="$(jq -r --arg model "${MODELNAME}" --arg gran "${GRANULARITY_CFG}" '.testConfigs[]? | select(.modelName == $model and ((.granularity // "sentence") == $gran)) | .expectedSha256 // empty' "testInfo.json" | head -n1)"
 
     expected_stripped="expected/${NARRATED}.epub.stripped" 
     prev_checksum2=$checksum
@@ -113,9 +120,11 @@ doRunForConfig() {
 
     test_info="testInfo.json"
     tmp="${test_info}.tmp"
-    jq --arg model "${MODELNAME}" --arg checksum "${checksum}" '
-          .testConfigs |= (map(if .modelName == $model then .expectedSha256 = $checksum else . end))
+
+    jq --arg model "${MODELNAME}" --arg gran "${GRANULARITY_CFG}" --arg checksum "${checksum}" '
+                  .testConfigs |= (map(if .modelName == $model and ((.granularity // "sentence") == $gran) then .expectedSha256 = $checksum else . end))
     ' "$test_info" > "$tmp"
+
     mv "$tmp" "$test_info"
     echo "${checksum}"
 }
