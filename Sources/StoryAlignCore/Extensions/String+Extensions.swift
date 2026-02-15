@@ -81,6 +81,7 @@ public extension String {
         return trimmed.count < count
     }
 
+    /*
     func escapingXMLEntities() -> String {
         var s = self
         s = s.replacingOccurrences(of: "&", with: "&amp;")
@@ -89,6 +90,29 @@ public extension String {
         s = s.replacingOccurrences(of: "\"", with: "&quot;")
         s = s.replacingOccurrences(of: "'", with: "&apos;")
         return s
+    }*/
+    func escapingXMLEntities() -> String {
+        if !self.contains(where: { ch in
+            ch == "&" || ch == "<" || ch == ">" || ch == "\"" || ch == "'"
+        }) {
+            return self
+        }
+
+        var out = String()
+        out.reserveCapacity(self.utf8.count)
+
+        for ch in self {
+            switch ch {
+            case "&": out += "&amp;"
+            case "<": out += "&lt;"
+            case ">": out += "&gt;"
+            case "\"": out += "&quot;"
+            case "'": out += "&apos;"
+            default: out.append(ch)
+            }
+        }
+
+        return out
     }
 
     func chunked(minLength: Int) -> [String] {

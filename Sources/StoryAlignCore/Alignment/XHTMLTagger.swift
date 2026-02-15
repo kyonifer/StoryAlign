@@ -9,57 +9,130 @@
 
 
 import SwiftSoup
-import NaturalLanguage
-
-
-public enum Granularity: String , OrderedCaseIterable, Codable, Sendable {
-    case sentence
-    case phrase
-    case segment
-    case group
-    case word
-    
-    public static let orderedCases: [Granularity] = [.sentence, .phrase, .segment, .group, .word]
-
-    var useWordTokenizer:Bool {
-        switch self {
-            case .segment, .group, .word:
-                return true
-            default:
-                return false
-        }
-    }
-}
-
-
 
 struct XHTMLTagger : AlignmentSessionProviding {
     let session: AlignmentSession
     
     static let dataSpaceAfterAttrName = "data-storyalign-space-after"
-    
-    let blocks = HTMLTags.blocks
-    
+    static let dataHoistedSpaceAfterAttrName = "data-storyalign-hoisted-space-after"
+    static let dataDicardableWrapper = "data-storyalign-discardable-wrapper"
+
+    static let sentenceTagPfx = "sentence"
+    static let wordTagPfx = "word"
+        
     private func lastLeafElement(in el: Element) -> Element {
+        func lastMeaningfulElementChild(_ parent: Element) -> Element? {
+            for n in parent.getChildNodes().reversed() {
+                if let e = n as? Element { return e }
+                if let tn = n as? TextNode {
+                    // If the last meaningful thing is real text, stop descending.
+                    if !tn.getWholeText().trimmed().isEmpty { return nil }
+                    continue
+                }
+                if n is Comment { continue }
+            }
+            return nil
+        }
+        
         var cur = el
-        while let last = cur.getChildNodes().last as? Element, !last.getChildNodes().isEmpty {
+        while let last = lastMeaningfulElementChild(cur) {
             cur = last
         }
         return cur
     }
+
+    private func consumeOneExpectedWhitespaceIfPresent(
+        sentences: [String],
+        state: inout TagState
+    ) {
+        guard state.currentSentenceIndex < sentences.count else { return }
+        let s = sentences[state.currentSentenceIndex]
+        guard state.currentSentenceProgress < s.count else { return }
+        
+        let i = s.index(s.startIndex, offsetBy: state.currentSentenceProgress)
+        guard s[i].isWhitespace else { return }
+        
+        // Treat virtual "space-after" as satisfying one whitespace in the sentence.
+        state.currentSentenceProgress += 1
+    }
+    
+    
+    private func hoistTrailingSpaceAfterToSentenceSpan(chapterId: String, sentenceId: Int, taggedXml: Element) throws {
+        let sid = "\(chapterId)\(sentenceId)"
+        guard let span = try taggedXml.getChildNodes().reversed().compactMap({ $0 as? Element }).first(where: { try $0.attr("id") == sid }) else {
+            return
+        }
+        let leaf = lastLeafElement(in: span)
+
+        
+        let leafAndAncestors = {
+            if leaf == span {
+                return [leaf]
+            }
+            var leafAncestors = [] as [Element]
+            var leafAncestorUnderSpan = leaf
+            while let p = leafAncestorUnderSpan.parent(), p != span {
+                leafAncestorUnderSpan = p
+                leafAncestors.append(p)
+            }
+        
+            let spanChildren = span.children()
+            if spanChildren.count > 1 {
+                let childIndex = spanChildren.firstIndex(of: leafAncestorUnderSpan)
+                if childIndex == nil || childIndex! != spanChildren.count - 1 {
+                    return [leaf]
+                }
+            }
+            return [leaf] + leafAncestors
+        }()
+        
+        try leafAndAncestors.forEach { leaf in
+            guard leaf.hasAttr(Self.dataSpaceAfterAttrName) else {
+                return
+            }
+            guard !span.hasAttr(Self.dataSpaceAfterAttrName) else {
+                try leaf.removeAttr(Self.dataSpaceAfterAttrName)
+                try leaf.attr(Self.dataHoistedSpaceAfterAttrName, "1")
+                return
+            }
+            try span.attr(Self.dataSpaceAfterAttrName, "1")
+            try leaf.removeAttr(Self.dataSpaceAfterAttrName)
+            try leaf.attr(Self.dataHoistedSpaceAfterAttrName, "1")
+        }
+    }
+    
+    private func finishSentenceIfComplete(
+        chapterId: String,
+        sentences: [String],
+        taggedXml: Element,
+        state: inout TagState
+    ) throws {
+        guard state.currentSentenceIndex < sentences.count else { return }
+        let s = sentences[state.currentSentenceIndex]
+        guard state.currentSentenceProgress >= s.count else { return }
+        
+        try hoistTrailingSpaceAfterToSentenceSpan(
+            chapterId: chapterId,
+            sentenceId: state.currentSentenceIndex,
+            taggedXml: taggedXml
+        )
+        state.currentSentenceIndex += 1
+        state.currentSentenceProgress = 0
+        resetOpenEmission(&state)
+    }
     
     private func markSpaceAfter(in parent: Element) throws {
-        let nodes = parent.getChildNodes()
-        guard !nodes.isEmpty else { return }
-        if let el = nodes.last as? Element {
-            try lastLeafElement(in: el).attr(Self.dataSpaceAfterAttrName, "1")
-            return
+
+        func doAddSpaceAttr(el:Element) throws {
+            guard !el.hasAttr(Self.dataHoistedSpaceAfterAttrName) else {
+                return
+            }
+            guard !el.hasAttr(Self.dataSpaceAfterAttrName) else {
+                return
+            }
+            try el.attr(Self.dataSpaceAfterAttrName, "1")
         }
-        if nodes.count >= 2, let prevEl = nodes[nodes.count - 2] as? Element {
-            try lastLeafElement(in: prevEl).attr(Self.dataSpaceAfterAttrName, "1")
-            return
-        }
-        try parent.attr( Self.dataSpaceAfterAttrName, "1")
+        try doAddSpaceAttr(el: parent)
     }
      
 
@@ -67,19 +140,88 @@ struct XHTMLTagger : AlignmentSessionProviding {
         node is TextNode
     }
 
-    func getXmlElementName(_ node: Node) -> String {
-        (node as! Element).tagName()
+    private func resetOpenEmission(_ state: inout TagState) {
+        state.openSentenceOwner = nil
+        state.openSentenceId = nil
+        state.openSentenceSpan = nil
+        state.openMarkSigs.removeAll(keepingCapacity: true)
+        state.openMarkElems.removeAll(keepingCapacity: true)
     }
-
-    func getXmlChildren(_ elem: Element) -> Element {
-        elem
+    
+    private func markSig(_ m: Mark) -> String {
+        var s = m.elementName
+        for a in m.attributes.asList() {
+            s.append("|")
+            s.append(a.getKey())
+            s.append("=")
+            s.append(a.getValue())
+        }
+        return s
     }
+    
+    private func ensureSentenceSpan(
+            chapterId: String,
+            sentenceId: Int,
+            in xml: Element,
+            state: inout TagState
+        ) throws -> Element {
+            let owner = ObjectIdentifier(xml)
+            if state.openSentenceOwner != owner || state.openSentenceId != sentenceId || state.openSentenceSpan == nil {
+                let tagId = "\(chapterId)\(sentenceId)"
+                let span = Element(Tag("span"), "")
+                try span.attr("id", tagId)
+                try xml.appendChild(span)
+                
+                state.openSentenceOwner = owner
+                state.openSentenceId = sentenceId
+                state.openSentenceSpan = span
+                state.openMarkSigs.removeAll(keepingCapacity: true)
+                state.openMarkElems.removeAll(keepingCapacity: true)
+            }
+            return state.openSentenceSpan!
+        }
+    
+        private func syncMarks(
+            _ marks: [Mark],
+            into root: Element,
+            state: inout TagState
+        ) throws -> Element {
+            let targetSigs = marks.map(markSig)
+            
+            var common = 0
+            while common < state.openMarkSigs.count, common < targetSigs.count {
+                if state.openMarkSigs[common] != targetSigs[common] { break }
+                common += 1
+            }
+            
+            while state.openMarkSigs.count > common {
+                _ = state.openMarkSigs.popLast()
+                _ = state.openMarkElems.popLast()
+            }
+            
+            var parent: Element = state.openMarkElems.last ?? root
+            if common < marks.count {
+                for i in common..<marks.count {
+                    let m = marks[i]
+                    let w = Element(Tag(m.elementName), "")
+                    for a in m.attributes.asList() {
+                        try w.attr(a.getKey(), a.getValue())
+                    }
+                    try parent.appendChild(w)
+                    parent = w
+                    state.openMarkSigs.append(targetSigs[i])
+                    state.openMarkElems.append(w)
+                }
+            }
+            return parent
+        }
 
     func appendTextNode(
         chapterId: String,
         xml: Element,
         text: String,
         marks: [Mark],
+        state: inout TagState,
         taggedSentences: inout Set<Int>,
         sentenceId: Int? = nil
     ) throws {
@@ -90,6 +232,7 @@ struct XHTMLTagger : AlignmentSessionProviding {
             xml: xml,
             node: textNode,
             marks: marks,
+            state: &state,
             taggedSentences: &taggedSentences,
             sentenceId: sentenceId
         )
@@ -100,6 +243,7 @@ struct XHTMLTagger : AlignmentSessionProviding {
         xml: Element,
         node: Node,
         marks: [Mark],
+        state: inout TagState,
         taggedSentences: inout Set<Int>,
         sentenceId: Int? = nil
     ) throws {
@@ -127,7 +271,8 @@ struct XHTMLTagger : AlignmentSessionProviding {
             if let tn = nodeToAppend as? TextNode {
                 if tn.getWholeText().trimmed().isEmpty {
                     if !tn.getWholeText().isEmpty {
-                        try markSpaceAfter(in: xml)
+                        //try markSpaceAfter(in: xml)
+                        try markSpaceAfter(in: state.openMarkElems.last ?? xml)
                     }
                     return
                 }
@@ -136,60 +281,79 @@ struct XHTMLTagger : AlignmentSessionProviding {
             }
         }
         
-        // Wrap in any accumulated inline marks
-        var marked: Node = nodeToAppend
-        for mark in marks.reversed() {
-            let wrapper = Element(Tag(mark.elementName), "")
-            for attr in mark.attributes.asList() {
-                try wrapper.attr(attr.getKey(), attr.getValue())
+        if sentenceId == nil {
+            resetOpenEmission(&state)
+            let parent = try syncMarks(marks, into: xml, state: &state)
+            // Keep marks open across siblings under the same output parent,
+            // otherwise inline wrappers like <span id="...-word8"> get duplicated
+            // when one sibling is text and the next is <br>.
+            /*
+            let owner = ObjectIdentifier(xml)
+            if state.openSentenceOwner != owner {
+                resetOpenEmission(&state)
+                state.openSentenceOwner = owner
             }
-            try wrapper.appendChild(marked)
-            marked = wrapper
+            let parent = try syncMarks(marks, into: xml, state: &state)
+             */
+            try parent.appendChild(nodeToAppend)
+            return
         }
         
-        // Now either nest into an existing sentence <span> or start a new one
-        let tagId = "\(chapterId)-sentence\(sentenceId.map(String.init) ?? "")"
-        if let last = xml.getChildNodes().last,
-           !isXmlTextNode(last),
-           let lastElem = last as? Element,
-           try lastElem.attr("id") == tagId
-        {
-            try lastElem.appendChild(marked)
-        }
-        else if sentenceId == nil || taggedSentences.contains(sentenceId!) {
-            try xml.appendChild(marked)
-        }
-        else {
-            let span = Element(Tag("span"), "")
-            try span.attr("id", tagId)
-            try span.appendChild(marked)
-            taggedSentences.insert(sentenceId!)
-            try xml.appendChild(span)
-        }
+        let root = try ensureSentenceSpan(chapterId: chapterId, sentenceId: sentenceId!, in: xml, state: &state)
+        taggedSentences.insert(sentenceId!)
+        let parent = try syncMarks(marks, into: root, state: &state)
+        try parent.appendChild(nodeToAppend)
     }
-
+    
 
     @discardableResult
     func tagSentencesInXml(
         chapterId: String,
-        currentSentenceIndex: Int,
-        currentSentenceProgress: Int,
+        state: TagState,
         sentences: [String],
         currentNode: Node,
-        currentNodeProgress: Int,
         taggedSentences: inout Set<Int>,
         marks: [Mark],
         taggedXml: Element
     ) throws -> TagState {
+        var state = state
         
         if isXmlTextNode(currentNode), let textNode = currentNode as? TextNode {
-            let sentence = sentences[currentSentenceIndex]
-            let remStart = sentence.index(sentence.startIndex, offsetBy: currentSentenceProgress)
-            let remainingSentence = String(sentence[remStart...])
-            let fullText = textNode.text()
+            let sentence = sentences[state.currentSentenceIndex]
+            
+                        if state.currentSentenceProgress >= sentence.count {
+                            try hoistTrailingSpaceAfterToSentenceSpan(
+                                chapterId: chapterId,
+                                sentenceId: state.currentSentenceIndex,
+                                taggedXml: taggedXml
+                            )
+                            state.currentSentenceIndex += 1
+                            state.currentSentenceProgress = 0
+                            resetOpenEmission(&state)
+                            return state
+                        }
 
-            let nodeStart = fullText.index(fullText.startIndex, offsetBy: currentNodeProgress)
+            let fullText = textNode.text()
+            let nodeStart = fullText.index(fullText.startIndex, offsetBy: state.currentNodeProgress)
             let remainingNodeText = String(fullText[nodeStart...])
+            // If the next expected sentence characters are whitespace but the DOM text doesn't start with whitespace,
+            // consume the sentence whitespace virtually. Otherwise range(of:) will fail and we orphan-emit.
+            while state.currentSentenceIndex < sentences.count,
+                  state.currentSentenceProgress < sentence.count,
+                  !remainingNodeText.isEmpty {
+                let i = sentence.index(sentence.startIndex, offsetBy: state.currentSentenceProgress)
+                if !sentence[i].isWhitespace { break }
+                if remainingNodeText.first?.isWhitespace == true { break }
+                state.currentSentenceProgress += 1
+            }
+
+            let remStart = sentence.index(sentence.startIndex, offsetBy: state.currentSentenceProgress)
+            let remainingSentence = String(sentence[remStart...])
+
+            if remainingSentence.isEmpty {
+                try finishSentenceIfComplete(chapterId: chapterId, sentences: sentences, taggedXml: taggedXml, state: &state)
+                return state
+            }
 
             let range:Range<String.Index>? = {
                 guard let firstChar = remainingSentence.first else {
@@ -198,19 +362,20 @@ struct XHTMLTagger : AlignmentSessionProviding {
                 let range = remainingNodeText.range(of: String(firstChar))
                 return range
             }()
-            guard let range else {
+             guard let range else {
                 try appendTextNode(
                     chapterId: chapterId,
                     xml: taggedXml,
                     text: remainingNodeText,
                     marks: marks,
+                    state: &state,
                     taggedSentences: &taggedSentences
                 )
-                return TagState(currentSentenceIndex: currentSentenceIndex,
-                                currentSentenceProgress: currentSentenceProgress,
-                                currentNodeProgress: -1)
+                 state.currentNodeProgress = -1
+                 return state
             }
             let idx = remainingNodeText.distance(from: remainingNodeText.startIndex, to: range.lowerBound)
+
             let charsLeft = remainingNodeText.count - idx
 
             if charsLeft < remainingSentence.count {
@@ -219,6 +384,7 @@ struct XHTMLTagger : AlignmentSessionProviding {
                     xml: taggedXml,
                     text: String(remainingNodeText.prefix(idx)),
                     marks: marks,
+                    state: &state,
                     taggedSentences: &taggedSentences
                 )
                 try appendTextNode(
@@ -226,18 +392,44 @@ struct XHTMLTagger : AlignmentSessionProviding {
                     xml: taggedXml,
                     text: String(remainingNodeText.suffix(charsLeft)),
                     marks: marks,
+                    state: &state,
                     taggedSentences: &taggedSentences,
-                    sentenceId: currentSentenceIndex
+                    sentenceId: state.currentSentenceIndex
                 )
-                return TagState(currentSentenceIndex: currentSentenceIndex,
-                                currentSentenceProgress: currentSentenceProgress + charsLeft,
-                                currentNodeProgress: -1)
+                
+                // If the only remaining part of the sentence is whitespace that
+                // does not exist in the DOM/TextNode, consume it virtually and
+                // complete the sentence here (so hoist runs).
+                let afterDomProgress = state.currentSentenceProgress + charsLeft
+                if afterDomProgress < sentence.count && state.currentSentenceIndex == sentences.count - 1 {
+                    let i = sentence.index(sentence.startIndex, offsetBy: afterDomProgress)
+                    let tail = sentence[i...]
+                    if tail.allSatisfy({ $0.isWhitespace }) {
+                        //try markSpaceAfter(in: taggedXml)
+                        try hoistTrailingSpaceAfterToSentenceSpan(
+                            chapterId: chapterId,
+                            sentenceId: state.currentSentenceIndex,
+                            taggedXml: taggedXml
+                        )
+                        state.currentSentenceIndex += 1
+                        state.currentSentenceProgress = 0
+                        state.currentNodeProgress = -1
+                        resetOpenEmission(&state)
+                        return state
+                    }
+                }
+                
+                state.currentSentenceProgress += charsLeft
+                state.currentNodeProgress = -1
+                return state
+
             } else {
                 try appendTextNode(
                     chapterId: chapterId,
                     xml: taggedXml,
                     text: String(remainingNodeText.prefix(idx)),
                     marks: marks,
+                    state: &state,
                     taggedSentences: &taggedSentences
                 )
                 try appendTextNode(
@@ -245,10 +437,11 @@ struct XHTMLTagger : AlignmentSessionProviding {
                     xml: taggedXml,
                     text: remainingSentence,
                     marks: marks,
+                    state: &state,
                     taggedSentences: &taggedSentences,
-                    sentenceId: currentSentenceIndex
+                    sentenceId: state.currentSentenceIndex
                 )
-                if currentSentenceIndex + 1 == sentences.count {
+                if state.currentSentenceIndex + 1 == sentences.count {
                     let trailIdx = idx + remainingSentence.count
                     let trailStart = remainingNodeText.index(remainingNodeText.startIndex, offsetBy: trailIdx)
                     let trailing = String(remainingNodeText[trailStart...])
@@ -257,25 +450,28 @@ struct XHTMLTagger : AlignmentSessionProviding {
                         xml: taggedXml,
                         text: trailing,
                         marks: marks,
+                        state: &state,
                         taggedSentences: &taggedSentences
                     )
                 }
-                let newPos = currentNodeProgress + idx + remainingSentence.count
-                return TagState(currentSentenceIndex: currentSentenceIndex + 1,
-                                currentSentenceProgress: 0,
-                                currentNodeProgress: newPos)
+                try hoistTrailingSpaceAfterToSentenceSpan(
+                    chapterId: chapterId,
+                    sentenceId: state.currentSentenceIndex,
+                    taggedXml: taggedXml
+                )
+                let newPos = state.currentNodeProgress + idx + remainingSentence.count
+                state.currentSentenceIndex += 1
+                state.currentSentenceProgress = 0
+                state.currentNodeProgress = newPos
+                resetOpenEmission(&state)
+                return state
             }
         }
 
-        
         guard let elem = currentNode as? Element else {
-            return TagState(currentSentenceIndex: currentSentenceIndex,
-                            currentSentenceProgress: currentSentenceProgress,
-                            currentNodeProgress: -1)
+            state.currentNodeProgress = -1
+            return state
         }
-        var state = TagState(currentSentenceIndex: currentSentenceIndex,
-                             currentSentenceProgress: currentSentenceProgress,
-                             currentNodeProgress: currentNodeProgress)
 
         for child in elem.getChildNodes() {
             if state.currentSentenceIndex > sentences.count - 1 {
@@ -285,7 +481,8 @@ struct XHTMLTagger : AlignmentSessionProviding {
                 if let tn = child as? TextNode {
                     if tn.getWholeText().trimmed().isEmpty {
                         if !tn.getWholeText().isEmpty {
-                            try markSpaceAfter(in: taggedXml)
+                            //try markSpaceAfter(in: taggedXml)
+                            try markSpaceAfter(in: state.openMarkElems.last ?? taggedXml )
                         }
                         continue
                     }
@@ -310,19 +507,35 @@ struct XHTMLTagger : AlignmentSessionProviding {
             if !isXmlTextNode(child), let childElem = child as? Element {
                 let name           = childElem.tagName()
                 let lower          = name.lowercased()
-                let isBlock        = blocks.contains(lower)
+                let isBlock        = HTMLTags.blocks.contains(lower)
+                let isNonTextLeafForMatching = try (lower == "img" && childElem.hasAttr("alt") && !childElem.attr("alt").trimmed().isEmpty)
 
                 if childElem.getChildNodes().isEmpty {
+                    //let sentenceId = (isBlock || state.currentSentenceProgress == 0 || (!hasText && taggedSentences.isEmpty)) ? nil : state.currentSentenceIndex
+                    //let sentenceId = (isBlock || state.currentSentenceProgress == 0 || (!hasTextForMatching && taggedSentences.isEmpty)) ? nil : state.currentSentenceIndex
                     let hasText = ((try? !childElem.text().trimmed().isEmpty) == true)
-                    let sentenceId = (isBlock || state.currentSentenceProgress == 0 || (!hasText && taggedSentences.isEmpty)) ? nil : state.currentSentenceIndex
+                    let sentenceId = (isBlock || isNonTextLeafForMatching || state.currentSentenceProgress == 0 || (!hasText && taggedSentences.isEmpty)) ? nil : state.currentSentenceIndex
+
                     try appendLeafNode(
                         chapterId: chapterId,
                         xml: taggedXml,
                         node: childElem,
                         marks: marks,
+                        state: &state,
                         taggedSentences: &taggedSentences,
                         sentenceId: sentenceId
                     )
+                    
+                    // if the SOURCE node had a virtual space-after, consume it
+                    if childElem.hasAttr(Self.dataSpaceAfterAttrName) {
+                        consumeOneExpectedWhitespaceIfPresent(sentences: sentences, state: &state)
+                                            try finishSentenceIfComplete(
+                                                chapterId: chapterId,
+                                                sentences: sentences,
+                                                taggedXml: taggedXml,
+                                                state: &state
+                                            )
+                    }
                     continue
                 }
 
@@ -348,15 +561,17 @@ struct XHTMLTagger : AlignmentSessionProviding {
                     // marks are “consumed” now that we’ve wrapped them
                     state = try tagSentencesInXml(
                         chapterId: chapterId,
-                        currentSentenceIndex: state.currentSentenceIndex,
-                        currentSentenceProgress: state.currentSentenceProgress,
+                        state: state,
                         sentences: sentences,
                         currentNode: childElem,
-                        currentNodeProgress: 0,
                         taggedSentences: &taggedSentences,
                         marks: [],              // safe to drop—already applied
                         taggedXml: wrapper
                     )
+                    
+                    if childElem.hasAttr(Self.dataSpaceAfterAttrName) {
+                        consumeOneExpectedWhitespaceIfPresent(sentences: sentences, state: &state)
+                    }
                 }
                 else {
                     // INLINE: accumulate as marks, keep same parent
@@ -364,15 +579,17 @@ struct XHTMLTagger : AlignmentSessionProviding {
                     let inlineMark = Mark(elementName: name, attributes: attrs)
                     state = try tagSentencesInXml(
                         chapterId: chapterId,
-                        currentSentenceIndex: state.currentSentenceIndex,
-                        currentSentenceProgress: state.currentSentenceProgress,
+                        state: state,
                         sentences: sentences,
                         currentNode: childElem,
-                        currentNodeProgress: 0,
                         taggedSentences: &taggedSentences,
                         marks: marks + [inlineMark],
                         taggedXml: taggedXml
                     )
+
+                    if childElem.hasAttr(Self.dataSpaceAfterAttrName) {
+                        consumeOneExpectedWhitespaceIfPresent(sentences: sentences, state: &state)
+                    }
                 }
                 continue
             }
@@ -380,11 +597,9 @@ struct XHTMLTagger : AlignmentSessionProviding {
             while state.currentSentenceIndex < sentences.count && state.currentNodeProgress != -1 {
                 state = try tagSentencesInXml(
                     chapterId: chapterId,
-                    currentSentenceIndex: state.currentSentenceIndex,
-                    currentSentenceProgress: state.currentSentenceProgress,
+                    state: state,
                     sentences: sentences,
                     currentNode: child,
-                    currentNodeProgress: state.currentNodeProgress,
                     taggedSentences: &taggedSentences,
                     marks: nextMarks,
                     taggedXml: nextTaggedXml
@@ -399,7 +614,7 @@ struct XHTMLTagger : AlignmentSessionProviding {
 
 extension XHTMLTagger {
     
-    func tag( sentences:[String], in doc:Document, chapterId: String ) throws -> String {
+    func tag( sentences:[String], in doc:Document, chapterId: String ) throws  {
         guard let body = try doc.select("body").first() else {
             throw StoryAlignError("no <body> found")
         }
@@ -418,26 +633,31 @@ extension XHTMLTagger {
         var taggedSentences = Set<Int>()
         try tagSentencesInXml(
             chapterId: chapterId,
-            currentSentenceIndex: 0,
-            currentSentenceProgress: 0,
+            state: TagState(currentSentenceIndex: 0, currentSentenceProgress: 0, currentNodeProgress: 0),
             sentences: sentences,
             currentNode: bodyClone,
-            currentNodeProgress: 0,
             taggedSentences: &taggedSentences,
             marks: [],
             taggedXml: body
         )
 
-        try mergeDupSpans(in: doc)
-        
+        try  DupSpanMerger().mergeDupSpans(in: doc, anchorSpanPfx: chapterId)
+        //try  mergeDupSpans(in: doc, chapterId: chapterId)
+
+        /*
+         * findEmptySpans is (relatively) expensive do don't do this if not testing
         if let emptySpans = try? findEmptySentenceSpans(in: doc) {
             if !emptySpans.isEmpty {
                 logger.log( .info, "Found \(emptySpans.count) empty sentence spans after tagging")
             }
-        }
-        
+        }*/
+    }
+    
+    func tagAndFormat( sentences:[String], in doc:Document, chapterId: String ) throws -> String {
+        try tag(sentences: sentences, in: doc, chapterId: chapterId+"-sentence")
         return try prepareXhtmlOutput(from: doc)
     }
+
     
     //func tag( epub:EpubDocument, manifestItem:EpubManifestItem, chapterId: String) async throws -> String {
     func tag( epub:EpubDocument, alignedChapter:AlignedChapter) async throws -> String {
@@ -461,17 +681,74 @@ extension XHTMLTagger {
             .attr("href", stylePath)
             .attr("type", "text/css")
         
+        let chapterSentencePfx = chapterId + "-" + Self.sentenceTagPfx
+        
+        if sessionConfig.granularityExpansion != nil {
+            let words = alignedChapter.alignedWords.map { $0.xhtmlSentence }
+            let sentences = alignedChapter.alignedSentences.map { $0.xhtmlSentence }
+            return try tagAndNest(words: words, sentences: sentences, chapterId: chapterId, doc: doc)
+        }
+        
         let units = (sessionConfig.granularity.useWordTokenizer) ? alignedChapter.alignedWords : alignedChapter.alignedSentences
         let sentences = units.map { $0.xhtmlSentence }
-        let retStr = try tag(sentences:sentences,  in: doc, chapterId:chapterId)
+        try tag(sentences:sentences,  in: doc, chapterId:chapterSentencePfx)
+
+        //return try doc.outerHtml()
+        let retStr = try prepareXhtmlOutput(from: doc)
         return retStr
     }
+    
+    func tagAndNest( words:[String], sentences:[String], chapterId:String , doc:Document) throws -> String {
+        let chapterWordPfx = chapterId + "-" + Self.wordTagPfx
+        try tag(sentences:words,  in: doc, chapterId:chapterWordPfx)
+        
+        let chapterSentencePfx = chapterId + "-" + Self.sentenceTagPfx
+        try tag(sentences:sentences,  in: doc, chapterId:chapterSentencePfx)
+
+        let maxDepth = sessionConfig.granularityExpansion?.units
+        try WordSpanNester().nestWordSpans(in: doc, sentencePfx: chapterSentencePfx, wordPfx: chapterWordPfx, maxDepth:maxDepth)
+        
+        /*
+        if let deepestNesting = try WordSpanNester().deepestNestedSentence(in: doc, sentencePfx: chapterSentencePfx, wordPfx: chapterWordPfx) {
+            if deepestNesting.depth > 256 {
+                let sentenceSpanId = deepestNesting.sentence.id()
+                let sentenceId = Int(sentenceSpanId.replacing( chapterSentencePfx, with:"" ))
+                let sentenceText = sentenceId == nil ? sentenceSpanId :  sentences[sentenceId!]
+                logger.log( .warn,  "Very deep nesting: \(deepestNesting.depth) for sentence: \(sentenceText) " )
+            }
+        }*/
+        
+        let retStr = try prepareXhtmlOutput(from: doc)
+        return retStr
+        
+        /*
+        let taggedWordXml = try prepareXhtmlOutput(from: doc)
+        let taggedWordDoc = try SwiftSoup.parse( taggedWordXml )
+        let chapterSentencePfx = chapterId + "-" + Self.sentenceTagPfx
+        try tag(sentences:sentences,  in: taggedWordDoc, chapterId:chapterSentencePfx)
+
+        let taggedSentencesXml = try prepareXhtmlOutput(from: taggedWordDoc)
+            .replacing( /\ <\/span> <span/, with: " </span><span" )
+        let taggedSentencesDoc = try SwiftSoup.parse( taggedSentencesXml )
+        try nestWordSpans(in: taggedSentencesDoc)
+        let retStr = try prepareXhtmlOutput(from: taggedSentencesDoc)
+        return retStr
+         */
+    }
+
 }
 
 struct TagState {
     var currentSentenceIndex: Int
     var currentSentenceProgress: Int
     var currentNodeProgress: Int
+
+    // streaming emission state (Option B)
+    var openSentenceOwner: ObjectIdentifier? = nil
+    var openSentenceId: Int? = nil
+    var openSentenceSpan: Element? = nil
+    var openMarkSigs: [String] = []
+    var openMarkElems: [Element] = []
 }
 
 struct Mark {
@@ -481,223 +758,6 @@ struct Mark {
 
 
 
-extension XHTMLTagger {
-    func getXHtmlSentences(from element: Element) throws -> [String] {
-        var sentences = [String]()
-        var stagedText = ""
-        
-        let tokenizer = Tokenizer()
-        let tokenize = { text in
-            if sessionConfig.granularity == .phrase {
-                return tokenizer.tokenizePhrases(text: text)
-            }
-            return tokenizer.tokenizeSentences(text: text)
-        }
-        
-        for node in element.getChildNodes() {
-            if let textNode = node as? TextNode {
-                stagedText += textNode.text()
-            } else if let childElem = node as? Element {
-                let tagName = childElem.tagName()
-                
-                if !blocks.contains(tagName) {
-                    stagedText += try getXhtmlTextContent(from:[childElem])
-                } else {
-                    sentences += tokenize(stagedText).map { $0 }
-                    stagedText = ""
-                    sentences += try getXHtmlSentences(from: childElem)
-                }
-            }
-        }
-        
-        sentences += tokenize(stagedText).map { $0 }
-
-        return sentences
-    }
-    
-    func isMergeableSentence(_ text:String ) -> Bool {
-        if text.isAllWhiteSpaceOrPunct {
-            return true
-        }
-        return false
-    }
-
-    
-    func getXHtmlSentences( from xmlText:String ) throws -> [String] {
-        let doc = try SwiftSoup.parse(xmlText)
-        guard let body = try doc.select("body").first() else {
-            throw StoryAlignError("no <body> found")
-        }
-        let sentences = try getXHtmlSentences(from: body)
-        var mergedSentences:[String] = []
-        var i = 0
-        while i < sentences.count {
-            let sentence = sentences[i]
-            if i < sentences.count-1 {
-                let nextSentence = sentences[i+1]
-                if isMergeableSentence(nextSentence) {
-                    let nuSentence = sentence + nextSentence
-                    mergedSentences.append(nuSentence)
-                    i += 2
-                    continue
-                }
-            }
-            mergedSentences.append(sentence)
-            i += 1
-        }
-        
-        return mergedSentences
-    }
-    
-    func getXhtmlTextContent(from nodes: [Node]) throws -> String {
-        var text = ""
-        for node in nodes {
-            if let tn = node as? TextNode {
-                text += tn.text()
-                //text += tn.getWholeText()
-            } else if let el = node as? Element {
-                text += try getXhtmlTextContent(from: el.getChildNodes())
-            }
-        }
-        return text
-    }
-}
-
-extension XHTMLTagger {
-    /*
-     * Fixes duplicate span ids by collapsing repeated <span id="..."> wrappers into a single canonical wrapper per id. These dups can be created by the tagging when wrapping sentences containing or within othe spans. For each duplicated id, it unwraps all inner occurrences inside sentence spans, then moves the affected sentence spans (plus any immediate same-id sibling spans like <span id="..."><br/></span>) under the canonical wrapper to preserve reading order while eliminating duplicate ids.
-     */
-    func mergeDupSpans(in doc: Document) throws {
-        
-        // Collect all spans-with-id once, grouped by id, and keep ids in first-seen document order.
-        let allWithId = try doc.select("span[id]").array()
-        var byId = [String: [Element]]()
-        for s in allWithId {
-            byId[try s.attr("id"), default: []].append(s)
-        }
-
-        var orderedIds: [String] = []
-        var seen = Set<String>()
-        for s in allWithId {
-            let id = try s.attr("id")
-            if (byId[id]?.count ?? 0) > 1 && !seen.contains(id) {
-                orderedIds.append(id)
-                seen.insert(id)
-            }
-        }
-        // Find sentence spans in document order, then index inner spans by (innerId -> sentenceSpanId -> [Element]).
-        let sentenceSpansInDocOrder = try doc.select("span[id*=sentence]").array()
-        let byIdBySentenceSpan: [String: [String: [Element]]] = try sentenceSpansInDocOrder.reduce(into: [:]) { acc, sentenceSpan in
-            let sentenceSpanId = try sentenceSpan.attr("id")
-            for inner in try sentenceSpan.select("span[id]").array() {
-                let innerId = try inner.attr("id")
-                acc[innerId, default: [:]][sentenceSpanId, default: []].append(inner)
-            }
-        }
-
-        // Track which ids we've already merged so nested/overlapping merges place wrappers consistently.
-        var processedIds = Set<String>()
-
-        for id in orderedIds {
-            // For each duplicated id: gather the sentence spans that contain it (in order) and create the merged wrapper.
-
-            guard let group = byId[id], !group.isEmpty else { continue }
-            guard let bySentence = byIdBySentenceSpan[id] else { continue }
-            let sentenceSpans:[Element] = try sentenceSpansInDocOrder.compactMap { sentenceSpan in
-                let sid = try sentenceSpan.attr("id")
-                guard bySentence[sid] != nil else {
-                    return nil
-                }
-                return sentenceSpan
-            }
-            
-            
-            if sentenceSpans.isEmpty { continue }
-
-            let merged = Element(Tag("span"), "")
-            for a in (group[0].getAttributes() ?? Attributes()).asList() {
-                try merged.attr(a.getKey(), a.getValue())
-            }
-
-            // Insert the merged wrapper before/after the first relevant sentence span, respecting earlier processed wrappers.
-            let firstSentenceSpan = sentenceSpans[0]
-            var anchor: Element = firstSentenceSpan
-            var placeAfter = false
-            var p = firstSentenceSpan.parent()
-            while let parent = p {
-                if parent.tagName() == "span", parent.hasAttr("id") {
-                    let pid = try parent.attr("id")
-                    if processedIds.contains(pid), pid != id {
-                        anchor = parent
-                        placeAfter = true
-                        break
-                    }
-                }
-                p = parent.parent()
-            }
-            if placeAfter {
-                try _ = anchor.after(merged)
-            } else {
-                try anchor.before(merged)
-            }
-
-            for sentenceSpan in sentenceSpans {
-                // Within each sentence span: unwrap all inner spans with this id, then (if not nested) move the sentence span into merged and absorb trailing same-id siblings.
-
-                var insidePrev = false
-                var q = sentenceSpan.parent()
-                while let parent = q {
-                    if parent.tagName() == "span", parent.hasAttr("id") {
-                        let pid = try parent.attr("id")
-                        if processedIds.contains(pid), pid != id { insidePrev = true; break }
-                    }
-                    q = parent.parent()
-                }
-
-                let sid = try sentenceSpan.attr("id")
-                let inners = bySentence[sid] ?? []
-                for inner in inners {
-                    if inner.parent() == nil { continue }
-                    
-                    while inner.childNodeSize() > 0 {
-                        let n = inner.childNode(0)
-                        if insidePrev {
-                            try merged.appendChild(n)
-                        } else {
-                            try inner.before(n)
-                        }
-                    }
-                    try inner.remove()
-                }
-
-                if !insidePrev {
-                    var trailingSameIdSiblings: [Element] = []
-                    var sib = sentenceSpan.nextSibling()
-                    while let e = sib as? Element {
-                        if e.tagName() == "span" && e.hasAttr("id") {
-                            if (try e.attr("id")) == id {
-                                trailingSameIdSiblings.append(e)
-                                sib = e.nextSibling()
-                                continue
-                            }
-                        }
-                        break
-                    }
-                    try merged.appendChild(sentenceSpan)
-                    for e in trailingSameIdSiblings {
-                        while e.childNodeSize() > 0 {
-                            let n = e.childNode(0)
-                            try merged.appendChild(n)
-                        }
-                        try e.remove()
-                    }
-                }
-            }
-
-            processedIds.insert(id)
-        }
-    }
-}
 
 extension XHTMLTagger {
     func prepareXhtmlOutput( from doc:Document ) throws -> String {
@@ -711,23 +771,31 @@ extension XHTMLTagger {
 
 
 extension XHTMLTagger {
-    private func isSentenceId(_ id: String) -> Bool {
-        guard let r = id.range(of: "-sentence", options: .backwards) else { return false }
+    static func isSentenceId(_ id: String) -> Bool {
+        guard let r = id.range(of: "-\(Self.sentenceTagPfx)", options: .backwards) else { return false }
+        let suffix = id[r.upperBound...]
+        if suffix.isEmpty { return false }
+        return suffix.allSatisfy { $0.isNumber }
+    }
+    static func isWordId(_ id: String) -> Bool {
+        guard let r = id.range(of: "-\(Self.wordTagPfx)", options: .backwards) else { return false }
         let suffix = id[r.upperBound...]
         if suffix.isEmpty { return false }
         return suffix.allSatisfy { $0.isNumber }
     }
 
     private func isEmptyText(_ e: Element) throws -> Bool {
-        try e.text().trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        try e.text().trimmed().isEmpty
     }
+
 
     func findEmptySentenceSpans(in doc: Document) throws -> [Element] {
         try doc.select("span[id]").array().filter {
             if $0.tagName() != "span" {
                 return false
             }
-            if !isSentenceId(try $0.attr("id") ) {
+            let attrId = try $0.attr("id")
+            if !Self.isSentenceId(attrId) && !Self.isWordId(attrId) {
                 return false
             }
             return try isEmptyText($0)

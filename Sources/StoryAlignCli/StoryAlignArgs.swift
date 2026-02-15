@@ -22,7 +22,8 @@ struct StoryAlignArgs: CliArgs {
     var reportType:ReportType?
     var startChapter:String?
     var endChapter:String?
-    var granularity:Granularity?
+    //var granularity:Granularity?
+    var granularity:String?
     var listChapters:Bool?
     var progressKind:ProgressKind?
     var positionals: [String]?
@@ -48,6 +49,7 @@ struct StoryAlignArgs: CliArgs {
         case startChapter = "start-chapter"
         case endChapter = "end-chapter"
         case granularity
+        //case highlight
         case throttle
         case listChapters = "list-chapters"
         case progressKind = "progress"
@@ -74,6 +76,44 @@ struct StoryAlignArgs: CliArgs {
     }
     var audioBookURL : URL {
         URL(fileURLWithPath: audioBook)
+    }
+}
+
+extension StoryAlignArgs {
+    static func parseGranularity(_ granularityStr:String? ) throws -> (Granularity, GranularityExpansion? )? {
+        guard let granularity = granularityStr else {
+            return nil
+        }
+        let parts = granularity.split(separator: ":", omittingEmptySubsequences: true)
+        if parts.isEmpty {
+            throw( CliError( "Missing granularity value" ) )
+        }
+        let granStr = String(parts[0])
+        guard let granularityEnum = Granularity( rawValue: granStr) else {
+            throw( CliError( "Invalid value for granularity: \(granStr)" ) )
+        }
+        
+        guard parts.count > 1 else {
+            if granularity.last == ":" {
+                return (granularityEnum, GranularityExpansion.scope(.sentence))
+            }
+            return (granularityEnum, nil)
+        }
+        if let count = Int(parts[1]) {
+            return ( granularityEnum, GranularityExpansion.units(count) )
+        }
+        
+        let expansionStr = String(parts[1])
+        guard let expansionEnum = Granularity( rawValue:expansionStr ) else {
+            throw( CliError( "Bad granularity expansion:\(expansionStr)" ) )
+        }
+        
+        if expansionEnum <= granularityEnum {
+            throw( CliError( "Granularity expansion:\(expansionStr) must be larger than granularity:\(granularityEnum)" ) )
+            
+        }
+        
+        return (granularityEnum, GranularityExpansion.scope(expansionEnum))
     }
 }
 

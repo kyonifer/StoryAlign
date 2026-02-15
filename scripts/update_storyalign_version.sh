@@ -16,6 +16,6 @@ if [[ ! -e "${VERSIONFILE}" ]]; then
     exit 1
 fi
 
-sed -i '' -E "s/fileprivate +let +storyAlignVersion *= *\"[0-9.]+\"/fileprivate let storyAlignVersion = \"${VERSION}\"/" "${VERSIONFILE}"
+sed -i '' -E "s/fileprivate +let +storyAlignVersion *= *\"[0-9.]+.*\"/fileprivate let storyAlignVersion = \"${VERSION}\"/" "${VERSIONFILE}"
 
 

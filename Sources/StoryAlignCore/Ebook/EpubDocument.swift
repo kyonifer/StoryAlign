@@ -112,7 +112,7 @@ public struct EpubManifestItem : Codable, Sendable {
     let text:String?
     let xmlData:Data?
     let hasScript:Bool?
-    var xhtmlSentences:[String]
+    let xhtmlSentences:[String]
     public let name:String
     let filePath:URL?
 
@@ -130,9 +130,34 @@ public struct EpubManifestItem : Codable, Sendable {
         return String(data:xmlData, encoding:.utf8) ?? ""
     }
     
-   // public var nameOrId : String {
-   //     name ?? id
-    //}
+    func with(
+            id: String? = nil,
+            href: String? = nil,
+            mediaType: String?? = nil,
+            properties: [String]?? = nil,
+            spineItemIndex: Int? = nil,
+            text: String?? = nil,
+            xmlData: Data?? = nil,
+            hasScript: Bool?? = nil,
+            xhtmlSentences: [String]? = nil,
+            name: String? = nil,
+            filePath: URL?? = nil
+    ) -> Self {
+        .init(
+            id: id ?? self.id,
+            href: href ?? self.href,
+            mediaType: mediaType ?? self.mediaType,
+            properties: properties ?? self.properties,
+            spineItemIndex: spineItemIndex ?? self.spineItemIndex,
+            text: text ?? self.text,
+            xmlData: xmlData ?? self.xmlData,
+            hasScript: hasScript ?? self.hasScript,
+            xhtmlSentences: xhtmlSentences ?? self.xhtmlSentences,
+            name: name ?? self.name,
+            filePath: filePath ?? self.filePath
+        )
+    }
+
 }
 
 struct EpubGuideItem : Codable {

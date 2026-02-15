@@ -15,6 +15,12 @@ import Foundation
 fileprivate let session = try! buildTestSession()
 fileprivate let xmlTagger = XHTMLTagger(session: session)
 
+extension XCTestCase {
+    func getXHtmlSentences(from htmlString: String, granularity:Granularity = .sentence) throws -> [String] {
+        return try EpubXhtmlTextParser.getXHtmlSentences(from: htmlString, granularity: granularity )
+    }
+}
+
 
 class TestGetXhtmlSentences: XCTestCase {
     func testGetSentencesFromTextNode() throws {
@@ -37,7 +43,7 @@ class TestGetXhtmlSentences: XCTestCase {
             "Well, three, at least. ",
         ]
         
-        let sentences = try xmlTagger.getXHtmlSentences(from: htmlString)
+        let sentences = try getXHtmlSentences(from: htmlString)
         
         XCTAssertEqual(sentences, expected)
     }
@@ -66,7 +72,7 @@ class TestGetXhtmlSentences: XCTestCase {
             "In fact, five! ",
         ]
         
-        let sentences = try xmlTagger.getXHtmlSentences(from: htmlString)
+        let sentences = try getXHtmlSentences(from: htmlString)
         
         XCTAssertEqual(sentences, expected)
     }
@@ -100,7 +106,7 @@ class TestGetXhtmlSentences: XCTestCase {
             " will be broken up, since it crosses multiple blocks. "
         ]
         
-        let sentences = try xmlTagger.getXHtmlSentences(from: htmlString)
+        let sentences = try getXHtmlSentences(from: htmlString)
         
         XCTAssertEqual(sentences, expected)
     }

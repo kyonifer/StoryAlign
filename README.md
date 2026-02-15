@@ -39,152 +39,164 @@ location in your PATH or run it in place.
 ## Usage
 
 ### Basic:
-  storyalign \<ebook\> \<audiobook\>
+storyalign \<ebook\> \<audiobook\>
 
 ### Full:
-  storyalign \[--outfile=\<file\>\] \[--granularity=(sentence|phrase|segment|group|word)\] \[--whisper-model=\<file\>\] \[--audio-loader=(avfoundation|ffmpeg)\] \[--log-level=(debug|info|timestamp|warn|error)\] \[--progress=(none|detailed|workflow|time)\] \[--throttle\] \[--start-chapter=\<chapter (name|id)\>\] \[--end-chapter=\<chapter (name|id)\>\] \[--report=(none|score|stats|full|json)\] \[--whisper-beam-size=\<number\>\] \[--whisper-dtw\] \[--session-dir=\<directory\>\] \[--stage=(epub|audio|transcribe|align|xml|export|report|all)\] \[--help\] \[--version\] \[--help-md\] \<ebook\> \<audiobook\>
+storyalign \[--outfile=\<file\>\] \[--granularity=(sentence|phrase|segment|group|word)\[:\[\<expansion\>\]\]\] \[--whisper-model=\<file\>\] \[--audio-loader=(avfoundation|ffmpeg)\] \[--log-level=(debug|info|timestamp|warn|error)\] \[--progress=(none|detailed|workflow|time)\] \[--throttle\] \[--start-chapter=\<chapter (name|id)\>\] \[--end-chapter=\<chapter (name|id)\>\] \[--report=(none|score|stats|full|json)\] \[--whisper-beam-size=\<number\>\] \[--whisper-dtw\] \[--session-dir=\<directory\>\] \[--stage=(epub|audio|transcribe|align|xml|export|report|all)\] \[--help\] \[--version\] \[--help-md\] \<ebook\> \<audiobook\>
 
 ### Other:
-  storyalign --list-chapters \<ebook\>
+storyalign --list-chapters \<ebook\>
 
 ─────
 
 ### Arguments:
-  \<ebook\>         The input ebook file (in .epub format)
+\<ebook\>         The input ebook file (in .epub format)
 
-  \<audiobook\>    The input audiobook file (in .m4b format).
+\<audiobook\>    The input audiobook file (in .m4b format).
 
 ### Options:
-**--outfile**=\<file\>
-      Set the file in which to save the aligned book. Defaults to the name and
-      path of the input file with '\_narrated' appended to the basename of that
-      file.
+**--outfile**=\<file\>  
+Set the file in which to save the aligned book. Defaults to the name and
+path of the input file with '\_narrated' appended to the basename of that
+file.
 
-**--granularity**=(sentence|phrase|segment|group|word)
-      Sets the unit for the synchronized highlighting during narration. The
-      default is 'sentence', which creates the most accurate alignment and
-      fewest highlight updates. The 'phrase' option breaks the sentence into
-      smaller chunks for more frequent updates, so the highlight is less
-      likely to be left on the previous page while audio continues. The
-      'segment' option relies on the transcription engine to break up the text
-      within sentences. This ends up working like the 'phrase' option, but can
-      be more attuned to audio timing than the semantics used by the 'phrase'
-      option. The 'group' option moves the highlight with each word or small
-      group of words based on timing. This reduces the page-stuck time while
-      keeping things relatively smooth & accurate. The 'word' option moves the
-      highlight with each individual word. This option is the most prone to
-      misalignments.
+**--granularity**=(sentence|phrase|segment|group|word)\[:\[\<expansion\>\]\]\]  
+Sets the unit for the synchronized highlighting during narration. The
+default is 'sentence', which creates the most accurate alignment and
+fewest highlight updates. The 'phrase' option breaks the sentence into
+smaller chunks for more frequent updates, so the highlight is less
+likely to be left on the previous page while audio continues. The
+'segment' option relies on the transcription engine to break up the text
+within sentences. This behaves similarly to the 'phrase' option, but can
+be more attuned to audio timing than the semantics used by the 'phrase'
+option. The 'group' option moves the highlight with each word or small
+group of words based on timing. This reduces the page-stuck time while
+keeping things relatively smooth & accurate. The 'word' option moves the
+highlight with each individual word. This option is the most prone to
+misalignments.
 
-**--whisper-model** \<file\>
-      The whisper model file. This is a 'ggml' file compatible with the
-      whisper.cpp library. The 'ggml-tiny.en.bin' model is appropriate and
-      best for most cases. If this option is not specified, storyalign will
-      download and install the model after prompting for confirmation. If you
-      do specify a model file, make sure the companion .mlmodelc files are
-      installed in the same location as the specified .bin file.
+The ':\[\<expansion\>\]' suffix on the granularity can be used to keep
+played units highlighted while playback advances to the next unit. The
+default is 'sentence'. A common use would be '--granularity=word:',
+which would expand the highlight with each word played in the sentence
+and reset after the sentence. To force that reset before the end of the
+sentence, an integer can be added specifying the maximum number of
+granularity units to expand before resetting. (e.g.
+'--granularity=word:8'). Alternatively, the limit can be set with
+another, larger, granularity. For example, '--granularity=word:phrase'
+would reset the highlight at the end of each phrase rather than the full
+sentence.
 
-**--audio-loader**=(avfoundation|ffmpeg)
-      Selects the audio-loading engine. The default is 'avfoundation', which
-      uses Apple's built-in frameworks to load and decode audio. In most cases
-      this should work fine. The 'ffmpeg' option uses the FFmpeg command-line
-      utility to load and decode audio. This might be helpful if you encounter
-      issues with the default. To make use of it, you must have ffmpeg
-      installed on your system and in your PATH.
+**--whisper-model** \<file\>  
+The whisper model file. This is a 'ggml' file compatible with the
+whisper.cpp library. The 'ggml-tiny.en.bin' model is appropriate and
+best for most cases. If this option is not specified, storyalign will
+download and install the model after prompting for confirmation. If you
+do specify a model file, make sure the companion .mlmodelc files are
+installed in the same location as the specified .bin file.
 
-**--log-level**=(debug|info|timestamp|warn|error)
-      Set the level of logging output. Defaults to 'warn'. Set to 'error' to
-      only report errors. If set to anything above 'warn', either redirect
-      stderr (where these messages are sent) or use the '--progress=none' flag
-      to prevent conflicts.
+**--audio-loader**=(avfoundation|ffmpeg)  
+Selects the audio-loading engine. The default is 'avfoundation', which
+uses Apple's built-in frameworks to load and decode audio. In most cases
+this should work fine. The 'ffmpeg' option uses the FFmpeg command-line
+utility to load and decode audio. This might be helpful if you encounter
+issues with the default. To make use of it, you must have ffmpeg
+installed on your system and in your PATH.
 
-**--progress**=(none|detailed|workflow|time)
-      Selects how progress is displayed during execution. The default is
-      'detailed', which shows the per-stage progress (one per line) and
-      elapsed time. The 'workflow' option shows overall pipeline progress,
-      while the 'time' option shows the overall progress based on a guess of
-      expected runtime. Use 'none' to suppress progress altogether.
+**--log-level**=(debug|info|timestamp|warn|error)  
+Set the level of logging output. Defaults to 'warn'. Set to 'error' to
+only report errors. If set to anything above 'warn', either redirect
+stderr (where these messages are sent) or use the '--progress=none' flag
+to prevent conflicts.
 
-**--throttle**
-      By default, storyalign will use all of the resources the operating
-      system allows. That can end up working the device pretty hard. Use this
-      option to pare back on that. Aligning the book will take longer, but
-      it'll keep the fans off.
+**--progress**=(none|detailed|workflow|time)  
+Selects how progress is displayed during execution. The default is
+'detailed', which shows the per-stage progress (one per line) and
+elapsed time. The 'workflow' option shows overall pipeline progress,
+while the 'time' option shows the overall progress based on a guess of
+expected runtime. Use 'none' to suppress progress altogether.
 
-**--list-chapters**
-      Display the chapters storyalign found in the EPUB, in reading order.
-      Each entry includes the chapter name and its stable id. Use these values
-      with --start-chapter and --end-chapter to limit alignment to the
-      audiobook content and skip front/back matter. This option expects a
-      single EPUB argument and does not accept any other options.
+**--throttle**  
+By default, storyalign will use all of the resources the operating
+system allows. That can end up working the device pretty hard. Use this
+option to pare back on that. Aligning the book will take longer, but
+it'll keep the fans off.
 
-**--start-chapter**=\<chapter (name|id)\>
-      Specify the first chapter to align. Run 'storyalign --list-chapters' to
-      view the chapter list. This improves performance and accuracy by letting
-      storyalign skip front matter (contents, foreword, etc.) that often isn’t
-      present in the audiobook. Some EPUBs declare this via the 'bodymatter'
-      landmark, but it’s sometimes missing or doesn't match the start of the
-      audiobook. Either the chapter name or id will work, but the id is
-      preferred to avoid collisions. Both are case-sensitive.
+**--list-chapters**  
+Display the chapters storyalign found in the EPUB, in reading order.
+Each entry includes the chapter name and its stable id. Use these values
+with --start-chapter and --end-chapter to limit alignment to the
+audiobook content and skip front/back matter. This option expects a
+single EPUB argument and does not accept any other options.
 
-**--end-chapter**=\<chapter (name|id)\>
-      Specify the last chapter to align. Run 'storyalign --list-chapters' to
-      view the chapter list. This lets storyalign stop before back matter
-      (afterword, acknowledgements, sample chapters, etc.) that often isn’t
-      present in the audiobook. Some EPUBs declare this via the 'backmatter'
-      landmark, but it’s frequently missing or doesn’t match the end of the
-      audiobook. Either the chapter name or id will work, but the id is
-      preferred to avoid collisions. Matching is case-sensitive.
+**--start-chapter**=\<chapter (name|id)\>  
+Specify the first chapter to align. Run 'storyalign --list-chapters' to
+view the chapter list. This improves performance and accuracy by letting
+storyalign skip front matter (contents, foreword, etc.) that often isn’t
+present in the audiobook. Some EPUBs declare this via the 'bodymatter'
+landmark, but it’s sometimes missing or doesn't match the start of the
+audiobook. Either the chapter name or id will work, but the id is
+preferred to avoid collisions. Both are case-sensitive.
+
+**--end-chapter**=\<chapter (name|id)\>  
+Specify the last chapter to align. Run 'storyalign --list-chapters' to
+view the chapter list. This lets storyalign stop before back matter
+(afterword, acknowledgements, sample chapters, etc.) that often isn’t
+present in the audiobook. Some EPUBs declare this via the 'backmatter'
+landmark, but it’s frequently missing or doesn’t match the end of the
+audiobook. Either the chapter name or id will work, but the id is
+preferred to avoid collisions. Matching is case-sensitive.
 
 
 ─────
 
 ### Development Options:
-  These options are useful for debugging and testing, but they usually
-  aren't used in normal operation.
+These options are useful for debugging and testing, but they usually
+aren't used in normal operation.
 
-**--report**=(none|score|stats|full|json)
-      Show a report describing the results of the alignment when it
-      has completed. This 'score' choice emits a score that predicts the
-      percentage of sentences that have been aligned correctly. Other
-      options show more detailed information about what was aligned.
-      The default is 'none'.
+**--report**=(none|score|stats|full|json)  
+Show a report describing the results of the alignment when it
+has completed. This 'score' choice emits a score that predicts the
+percentage of sentences that have been aligned correctly. Other
+options show more detailed information about what was aligned.
+The default is 'none'.
 
-**--whisper-beam-size**=\<number (1-8)\>
-      Set the number of paths explored by whisper.cpp when looking for
-      the best transcription. Higher values will consider more options. That
-      doesn't necessarily mean more accuracy. In fact, it's a bit
-      arbitrary. (Lookup 'beam search curse' to learn more). storyalign
-      defaults to 2 for large & medium models, 7 for tiny models and 5 for
-      all other models.
+**--whisper-beam-size**=\<number (1-8)\>  
+Set the number of paths explored by whisper.cpp when looking for
+the best transcription. Higher values will consider more options. That
+doesn't necessarily mean more accuracy. In fact, it's a bit
+arbitrary. (Lookup 'beam search curse' to learn more). storyalign
+defaults to 2 for large & medium models, 7 for tiny models and 5 for
+all other models.
 
-**--whisper-dtw**
-      Enable the dynamic time warping experimental feature for whisper.cpp
-      and the experimental handling of that information in storyalign. This
-      might improve accuracy of the timing of the transcription.
+**--whisper-dtw**  
+Enable the dynamic time warping experimental feature for whisper.cpp
+and the experimental handling of that information in storyalign. This
+might improve accuracy of the timing of the transcription.
 
-**--session-dir**=\<directory\>
-      Set the directory used for session data. It is required when --stage
-      is specified, and it tells storyalign where to store both temporary
-      and persisted data.
+**--session-dir**=\<directory\>  
+Set the directory used for session data. It is required when --stage
+is specified, and it tells storyalign where to store both temporary
+and persisted data.
 
-**--stage**=(epub|audio|transcribe|align|xml|export|report|all)
-      The processing stage to be run. When set, storyalign expects to find
-      intermediate files stored in the directory pointed to by the session-dir
-      argument. It will re-generate missing information required to run
-      the specified stage.
+**--stage**=(epub|audio|transcribe|align|xml|export|report|all)  
+The processing stage to be run. When set, storyalign expects to find
+intermediate files stored in the directory pointed to by the session-dir
+argument. It will re-generate missing information required to run
+the specified stage.
 
 ─────
 
 ### Special Options:
-**-h**, **--help**
-      Show this help information.
+**-h**, **--help**  
+Show this help information.
 
-**--version**
-      Show version information
+**--version**  
+Show version information
 
-**--help-md**
-      Show the help text in markdown format. This can then be pasted into the
-      README.md.
+**--help-md**  
+Show the help text in markdown format. This can then be pasted into the
+README.md.
 
 
 ## Models & Transcriptions

@@ -69,6 +69,8 @@ struct StoryAlignMain {
             return
         }
         
+        let (granularity,expansion) = try StoryAlignArgs.parseGranularity(storyAlignArgs.granularity) ?? (nil,nil)
+        
         let whisperModel = try resolveWhisperModel(storyAlignArgs: storyAlignArgs)
         
         let (startManifestItemId, endManifestItemId) = try StoryAlignChapterHelper.resolveStartAndEndIds(storyAlignArgs: storyAlignArgs, logger: logger)
@@ -88,14 +90,14 @@ struct StoryAlignMain {
             reportType: storyAlignArgs.reportType ?? .none,
             startChapter: startManifestItemId,
             endChapter: endManifestItemId,
-            granularity: storyAlignArgs.granularity ?? .sentence,
+            granularity: granularity ?? .sentence,
+            granularityExpansion: expansion,
             extraContributors: ["\(toolName) v\(version.shortVersionStr)"]
         )
         let session = AlignmentSession(request: req, config: cfg, logger: logger)
         defer {
             session.cleanup()
         }
-        
         
         if storyAlignArgs.noProgress ?? false {
             logger.log( .warn , "'--no-progress' is deprecated. Please use '--progress=none'.")
@@ -197,7 +199,7 @@ extension StoryAlignMain {
             }
             try? fileMgr.removeItem(at: cli.outputURL)
         }
-        
+
         try "test".write(to: cli.outputURL, atomically: true, encoding: .utf8)
         try fileMgr.removeItem(at: cli.outputURL)
         
@@ -216,6 +218,8 @@ extension StoryAlignMain {
             }
         }
     }
+    
+
     
     //https://huggingface.co/ggerganov/whisper.cpp/tree/main
     

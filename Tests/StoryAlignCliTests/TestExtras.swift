@@ -31,6 +31,9 @@ extension TestExtras {
     func testThiefOfNight() async throws {
         try await runTest(for: "Thief_of_Night")
     }
+    func testBrightnessLongAgo() async throws {
+        try await runTest(for: "A_Brightness_Long_Ago")
+    }
 }
 
 

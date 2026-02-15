@@ -53,23 +53,23 @@ struct WordAligner : AlignmentSessionProviding {
 }
 
 extension WordAligner {
-    func alignWords( in alignedChapters: [AlignedChapter] ) async throws -> [AlignedChapter] {
-        let totalWordCount = alignedChapters.reduce(0) { $0 + $1.alignedSentencesWordCount }
-        progressTracker.updateProgress(for: .alignWords, event:.start, total: totalWordCount)
+    func alignWords( in alignedChapters: [AlignedChapter], granularity:Granularity ) async throws -> [AlignedChapter] {
+        //let totalWordCount = alignedChapters.reduce(0) { $0 + $1.alignedSentencesWordCount }
+        //progressTracker.updateProgress(for: .alignWords, event:.start, total: totalWordCount)
         
         let nThreads = sessionConfig.throttle ? 1 : 0
         let wordChapters:[AlignedChapter] = try await alignedChapters.asyncMap(concurrency: nThreads) {
-            try await alignWords(inChapter: $0)
+            try await alignWords(inChapter: $0, granularity: granularity)
         }
-        progressTracker.updateProgress(for: .alignWords, event: .end)
+        //progressTracker.updateProgress(for: .alignWords, event: .end)
         return wordChapters
     }
     
-    func alignWords( inChapter:AlignedChapter ) async throws -> AlignedChapter {
+    func alignWords( inChapter:AlignedChapter , granularity:Granularity ) async throws -> AlignedChapter {
         
         let wordSentences = try inChapter.alignedSentences.flatMap {
             try Task.checkCancellation()
-            return alignWords(inSentence: $0)
+            return alignWords(inSentence: $0, granularity:granularity)
         }
         
         let wordSentencesWithIds = wordSentences.enumerated().map { (index,alignedSentence) in
@@ -121,7 +121,7 @@ struct AlignedGroup {
 
 extension WordAligner {
     
-    func alignWords( inSentence:AlignedSentence ) -> [AlignedSentence] {
+    func alignWords( inSentence:AlignedSentence, granularity:Granularity ) -> [AlignedSentence] {
         logger.log( .debug, "Aligning words inSentence \(inSentence.description)")
         
         defer {
@@ -136,11 +136,11 @@ extension WordAligner {
 
         let (alignedTimeStamps, words ) = {
             let clampedStamps = clamp(timeStamps: initialAlignment, sentenceRange: inSentence.sentenceRange)
-            if sessionConfig.granularity == .word {
+            if granularity == .word {
                 return (clampedStamps, inSentence.xhtmlSentenceWords)
             }
             let groups = {
-                if sessionConfig.granularity == .segment {
+                if granularity == .segment {
                     return buildSegmentGroups(wordTimeStamps: clampedStamps, words: inSentence.xhtmlSentenceWords)
                 }
                 return buildAutoPhraseGroups(wordTimeStamps: clampedStamps, words: inSentence.xhtmlSentenceWords)

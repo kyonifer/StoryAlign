@@ -174,7 +174,7 @@
       ]
     }
   ],
-  "runtime" : 127.010155125,
+  "runtime" : 135.865611542,
   "score" : 98.56,
   "shortDurationSentences" : [
 
@@ -196,22 +196,22 @@
     }
   ],
   "stageRunTimes" : [
-    "model",
-    0.158979834,
-    "transcribe",
-    46.577774959,
-    "xml",
-    0.6462945,
-    "export",
-    2.835716542,
-    "audio",
-    1.06033525,
     "align",
-    75.117847042,
+    79.498067625,
+    "export",
+    2.851130042,
+    "xml",
+    0.539942333,
+    "transcribe",
+    47.496088667,
+    "audio",
+    1.26724175,
+    "model",
+    3.404625459,
     "epub",
-    0.530051584
+    0.548292958
   ],
-  "toolTitle" : "storyalign v1.1-beta5-dev",
+  "toolTitle" : "storyalign v1.1-dev",
   "transcriptionStats" : {
     "averagePace" : 0.45408347513596786,
     "avgSecsPerVoiceLen" : 0.09938534653868035,

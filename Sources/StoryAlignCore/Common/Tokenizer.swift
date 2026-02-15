@@ -11,16 +11,11 @@ fileprivate let emDash = "—"
 
 
 
-struct Tokenizer { //: sessionurable {
-                   //let session: session
-
-    /*
-    func tokenize( text:String ) -> [String] {
-        return tokenizeSentences(text: text)
-        //return NLTokenizer.tokenizePhrases(text: text)
-    }
-     */
+struct Tokenizer {
     func tokenizeSentences(text: String) -> [String] {
+        if text.isEmpty {
+            return []
+        }
         let tokenizer = NLTokenizer(unit: .sentence)
         tokenizer.string = text
         var sentences = [String]()
@@ -39,25 +34,11 @@ struct Tokenizer { //: sessionurable {
     func tokenizeWords(text: String) -> [String] {
         //return tokenizeWords( text, separator: /[\s—,.;:!?|]/ )
         return tokenizeWords( text, separator: /[\s—,;!?|]/ )
-        /*
-        let s = text
-        let tok = NLTokenizer(unit: .word)
-        tok.string = s
-        let words = tok.tokens(for: s.startIndex..<s.endIndex)
-        var out: [String] = []
-        var i = s.startIndex
-        for (k, r) in words.enumerated() {
-            if i < r.lowerBound { out.append(String(s[i..<r.lowerBound])) }
-            let nextLo = (k + 1 < words.count) ? words[k + 1].lowerBound : s.endIndex
-            out.append(String(s[r.lowerBound..<nextLo]))
-            i = nextLo
-        }
-        if i < s.endIndex { out.append(String(s[i..<s.endIndex])) }
-        return out
-         */
     }
     
     func tokenizeWords(_ input: String, separator: Regex<Substring>) -> [String] {
+        if input.isEmpty { return [] }
+        
         var tokens: [String] = []
         var from = input.startIndex
 
@@ -90,6 +71,8 @@ struct Tokenizer { //: sessionurable {
     }
     
     func tokenizePhrases(text: String) -> [String] {
+        if text.isEmpty { return [] }
+        
         let phraseSeparators = [",", ":", ";", emDash]
         let minWordsForPhrase = 2
         
@@ -122,23 +105,7 @@ struct Tokenizer { //: sessionurable {
         }
         return phrases
     }
-    
-    /*
-    func coalescePunctOnlyWords(_ words: [String]) -> [String] {
-        var out: [String] = []
-        for w in words {
-            if w.isAllWhiteSpaceOrPunct {
-                if out.isEmpty {
-                    out.append(w)
-                    continue
-                }
-                out[out.count - 1] += w
-                continue
-            }
-            out.append(w)
-        }
-        return out
-    }*/
+
     func coalescePunctOnlyWords(_ words: [String]) -> [String] {
         var out: [String] = []
         var leading = ""

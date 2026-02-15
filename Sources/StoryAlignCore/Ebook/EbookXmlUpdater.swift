@@ -91,7 +91,14 @@ extension EpubXmlUpdater {
                 return nil
             }
             
-            let alignedUnits = sessionConfig.granularity.useWordTokenizer ? alignedChapter.alignedWords : alignedChapter.alignedSentences
+            let alignedUnits = sessionConfig.granularity.useWordTokenizer ? alignedChapter.alignedWords : {
+                guard let expansion = sessionConfig.granularityExpansion,
+                      let _ = expansion.scope
+                else {
+                    return alignedChapter.alignedSentences
+                }
+                return alignedChapter.alignedWords
+            }()
             
             let validSentenceRanges:[SentenceRange] = alignedUnits.compactMap {
                 if $0.sentenceRange.duration == 0 {
@@ -102,7 +109,9 @@ extension EpubXmlUpdater {
             }
             
             logger.log(.info, "Creating MediaOverlay for \(manifestItem.id)")
-            let mo = MediaOverlay(baseURL: epub.opfURL.deletingLastPathComponent(), manifestItem: manifestItem, sentenceRanges: validSentenceRanges )
+            let tagPfx = sessionConfig.granularityExpansion != nil ? XHTMLTagger.wordTagPfx : XHTMLTagger.sentenceTagPfx
+            
+            let mo = MediaOverlay(baseURL: epub.opfURL.deletingLastPathComponent(), manifestItem: manifestItem, sentenceRanges: validSentenceRanges, sentenceTagPfx: tagPfx )
             logger.log(.info, "Completed MediaOverlay for \(manifestItem.id)")
             return mo
         }

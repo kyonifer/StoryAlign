@@ -151,6 +151,7 @@ public struct AlignmentConfig : Sendable {
     public let startManifestItemId:String?
     public let endManifestItemId:String?
     public let granularity:Granularity
+    public let granularityExpansion:GranularityExpansion?
 
     
     /// Create a config.
@@ -177,6 +178,7 @@ public struct AlignmentConfig : Sendable {
         startChapter:String? = nil,
         endChapter:String? = nil,
         granularity:Granularity = .sentence,
+        granularityExpansion:GranularityExpansion? = nil,
         extraContributors:[String] = []
     ) {
         self.modelFile = modelFile
@@ -187,6 +189,7 @@ public struct AlignmentConfig : Sendable {
         self.startManifestItemId = startChapter
         self.endManifestItemId = endChapter
         self.granularity = granularity
+        self.granularityExpansion = granularityExpansion
         
         self.contributors = {
             let coreVersion = StoryAlignVersion()

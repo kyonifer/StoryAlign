@@ -6,7 +6,6 @@
 //
 
 import Foundation
-import NaturalLanguage
 import whisper
 
 fileprivate let fastPaceThreshold = 0.15

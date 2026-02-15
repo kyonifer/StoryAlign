@@ -91,7 +91,12 @@ extension CliUsageFormatter {
                 continue
             }
             if let opt = optionLine(line) {
-                out.append(opt)
+                out.append(opt + "  ")
+                continue
+            }
+            //out.append(esc(line))
+            if line.first == " " || line.first == "\t" {
+                out.append(esc(trimmedLine))
                 continue
             }
             out.append(esc(line))
@@ -134,27 +139,5 @@ extension CliUsageFormatter {
 
         return head + sep + esc(rest)
     }
-    
-    /*
-    static func optionLine(_ line: String) -> String? {
-        let l = line.trimmingCharacters(in: .whitespaces)
-        guard let m = l.wholeMatch(of: /^(?:(-[A-Za-z]),\s*)?(--[A-Za-z0-9\-]+)(?:([ =])(.+))?$/) else {
-            return nil
-        }
-        
-        let alias = m.1.map(String.init)
-        let name = String(m.2)
-        let sep = m.3.map(String.init) ?? ""
-        let rest = m.4.map(String.init) ?? ""
-        
-        if let a = alias {
-            if sep == "=" { return "**\(a)**, **\(name)**=\(esc(rest))" }
-            if rest.isEmpty { return "**\(a)**, **\(name)**" }
-            return "**\(a)**, **\(name)** \(esc(rest))"
-        }
-        
-        if sep == "=" { return "**\(name)**=\(esc(rest))" }
-        if rest.isEmpty { return "**\(name)**" }
-        return "**\(name)** \(esc(rest))"
-    }*/
+
 }

@@ -46,13 +46,15 @@ doRunForConfig() {
     GRANULARITY=$(jq -r '.granularity' <<< "$config")
     START_CHAPTER=$(jq -r '.startChapter // empty' <<< "$config")
     END_CHAPTER=$(jq -r '.endChapter // empty' <<< "$config")
+    #HIGHLIGHT=$(jq -r '.highlight' <<< "$config")
+
 
     MODEL=$(echo "$MODELNAME" | sed 's/\.bin$//' | sed 's/ggml-//g')
     NARRATED="${BOOK}_narrated_${MODEL}"
     if [ "${GRANULARITY}" = "" ] || [ "${GRANULARITY}" = "sentence" ] ; then 
         GRANULARITY="sentence"
     else 
-        NARRATED="${NARRATED}_${GRANULARITY}"
+        NARRATED="${NARRATED}_${GRANULARITY//:/-}"
     fi
 
     package_root=$(pwd)
@@ -63,13 +65,20 @@ doRunForConfig() {
     EPUBSTRIP="${package_root}/scripts/epubstrip.sh"
 
     #swift run storyalign --report=json --granularity=${GRANULARITY} --outfile=${NARRATED}.epub ${BOOK}.epub ${BOOK}.m4b
-    args=(--report=json --granularity=${GRANULARITY} --outfile=${NARRATED}.epub)
+    args=(--report=json --granularity=${GRANULARITY})
     if [ -n "${START_CHAPTER}" ]; then
-        args+=(--start-chapter "${START_CHAPTER}")
+        args+=(--start-chapter="${START_CHAPTER}")
     fi
     if [ -n "${END_CHAPTER}" ]; then
-        args+=(--end-chapter "${END_CHAPTER}")
+        args+=(--end-chapter="${END_CHAPTER}")
     fi
+    #if [ -n "${HIGHLIGHT}" ]; then
+    #    args+=(--highlight="${HIGHLIGHT}")
+    #    NARRATED="${NARRATED}_${HIGHLIGHT}"
+    #    fi
+    args+=(--outfile=${NARRATED}.epub)
+
+    echo swift run storyalign "${args[@]}" ${BOOK}.epub ${BOOK}.m4b
     swift run storyalign "${args[@]}" ${BOOK}.epub ${BOOK}.m4b
 
     checksum=`${EPUBSTRIP} ${NARRATED}.epub`

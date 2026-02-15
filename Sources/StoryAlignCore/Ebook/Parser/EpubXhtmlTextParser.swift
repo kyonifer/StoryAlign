@@ -9,6 +9,9 @@
 
 import Foundation
 
+import SwiftSoup
+fileprivate let blockBoundarySentinel = "\u{0000}BLOCK_BOUNDARY\u{0000}"
+
 
 ////////////////////////////////////////
 // MARK: XHTML Parser
@@ -76,3 +79,93 @@ struct EpubXhtmlTextParser {
     }
 }
 
+extension EpubXhtmlTextParser {
+    static func getXHtmlSentences(from element: Element, granularity:Granularity) throws -> [String] {
+        var sentences = [String]()
+        var stagedText = ""
+        
+        let tokenizer = Tokenizer()
+        let tokenize = { text in
+            if granularity == .phrase {
+                return tokenizer.tokenizePhrases(text: text)
+            }
+            return tokenizer.tokenizeSentences(text: text)
+        }
+        
+        for node in element.getChildNodes() {
+            if let textNode = node as? TextNode {
+                stagedText += textNode.text()
+                continue
+            }
+            guard let childElem = node as? Element else {
+                continue
+            }
+            let tagName = childElem.tagName()
+            
+            if HTMLTags.blocks.contains(tagName.lowercased()) {
+                sentences += [blockBoundarySentinel]
+                sentences += tokenize(stagedText).map { $0 }
+                stagedText = ""
+                sentences += try getXHtmlSentences(from: childElem, granularity: granularity)
+                sentences += [blockBoundarySentinel]
+                continue
+            }
+            stagedText += try getXhtmlTextContent(from:[childElem])
+        }
+        
+        sentences += tokenize(stagedText).map { $0 }
+        
+        return sentences
+    }
+    
+    static func isMergeableSentence(_ text:String ) -> Bool {
+        if text == blockBoundarySentinel {
+            return false
+        }
+        return text.isAllWhiteSpaceOrPunct
+    }
+    
+    static func getXHtmlSentences( from xmlText:String, granularity:Granularity ) throws -> [String] {
+        let doc = try SwiftSoup.parse(xmlText)
+        guard let body = try doc.select("body").first() else {
+            throw StoryAlignError("no <body> found")
+        }
+        let sentences = try getXHtmlSentences(from: body, granularity: granularity)
+        var mergedSentences:[String] = []
+        var i = 0
+        while i < sentences.count {
+            let sentence = sentences[i]
+            if sentence == blockBoundarySentinel {
+                i += 1
+                continue
+            }
+            
+            if i < sentences.count-1 {
+                let nextSentence = sentences[i+1]
+                if isMergeableSentence(nextSentence) {
+                    let nuSentence = sentence + nextSentence
+                    mergedSentences.append(nuSentence)
+                    i += 2
+                    continue
+                }
+            }
+            mergedSentences.append(sentence)
+            i += 1
+        }
+        
+        return mergedSentences
+    }
+    
+    static func getXhtmlTextContent(from nodes: [Node]) throws -> String {
+        var text = ""
+        for node in nodes {
+            if let tn = node as? TextNode {
+                text += tn.text()
+                //text += tn.getWholeText()
+            } else if let el = node as? Element {
+                text += try getXhtmlTextContent(from: el.getChildNodes())
+            }
+        }
+        return text
+    }
+}

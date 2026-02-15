@@ -30,10 +30,15 @@ public struct StoryAligner {
     ///   or building the report.
     ///
     ///
-    public func alignStory( session:AlignmentSession) async throws -> AlignmentResult {
+    public func alignStory( session:AlignmentSession ) async throws -> AlignmentResult {
         let epubURL = session.request.epubURL
         let audioURL = session.request.audioBookURLs.first!
-
+        
+        if let expansion = session.config.granularityExpansion, let scope = expansion.scope {
+            if scope <= session.config.granularity {
+                throw StoryAlignError("Granularity expansion \(expansion) is less than granularity:\(session.config.granularity)." )
+            }
+        }
         let epub = try await EpubParser(session: session).parse(url:epubURL)
         let audioBook = try await M4BParser(session: session).parse(url: audioURL, extractingInto: epub.opfURL.deletingLastPathComponent())
         let transcriber = TranscriberFactory.transcriber(session: session)

@@ -13,11 +13,11 @@ import XCTest
 import Foundation
 
 
-func buildTestSession() throws -> AlignmentSession {
+func buildTestSession(cfg:AlignmentConfig? = nil) throws -> AlignmentSession {
     let epubUrl = URL(filePath: "")
     let audioUrl = URL(filePath: "")
     let request = try AlignmentRequest(epubURL: epubUrl, audioBookURLs: [audioUrl])
-    let cfg = AlignmentConfig(modelFile: "", audioLoaderType: .avfoundation,  reportType: .full)
+    let cfg = cfg ?? AlignmentConfig(modelFile: "", audioLoaderType: .avfoundation,  reportType: .full)
     return AlignmentSession(request: request, config: cfg,logger: TestsLogger())
 }
 

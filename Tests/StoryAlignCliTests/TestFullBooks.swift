@@ -15,7 +15,7 @@ struct TestConfig : Codable {
     let modelName:String
     let beamSize:Int?
     let expectedSha256:String
-    let granularity:Granularity
+    let granularity:String
     let startChapter:String?
     let endChapter:String?
 }
@@ -61,8 +61,10 @@ extension FullBookTester {
         
         let audioLoaderType:AudioLoaderType = .avfoundation
         
+        let (granularity,expansion) = try StoryAlignArgs.parseGranularity(testConfig.granularity) ?? (.sentence,nil)
+        
         let epubURL = args.epubURL
-        let config = AlignmentConfig(modelFile: model, audioLoaderType: audioLoaderType, reportType: .full, startChapter: startChapter, endChapter: endChapter, granularity: testConfig.granularity)
+        let config = AlignmentConfig(modelFile: model, audioLoaderType: audioLoaderType, reportType: .full, startChapter: startChapter, endChapter: endChapter, granularity: granularity, granularityExpansion: expansion )
         let req = try AlignmentRequest(epubURL: epubURL, audioBookURLs: [audioURL])
         let session = AlignmentSession(request: req, config: config, logger: logger)
         
@@ -123,21 +125,19 @@ extension FullBookTester {
         
         
         let session = try buildSession( with: testConfig, epubURL: epubURL, audioURL:audioURL)
+        let cfg = session.config
         
         let shortModelName = testConfig.modelName.replacingOccurrences(of: ".bin", with: "").replacingOccurrences(of: "ggml-", with: "")
-        let granSfx = session.config.granularity == .sentence ? "" : "_\(session.config.granularity.rawValue)"
+        let granSfx = (cfg.granularity == .sentence && cfg.granularityExpansion == nil) ? "" : "_\(testConfig.granularity.replacing(":", with:("-")))"
         let sfx = "_narrated_\(shortModelName)\(granSfx)"
 
-
-
-        //let outPath:URL = session.sessionDir.appendingPathComponent("\(bookName)\(sfx).epub")
-        let expectedPath:URL = URL(fileURLWithPath: "\(testBookDir)/\(bookName)/expected")
-        
+        let expectedPath:URL = URL(fileURLWithPath: "\(testBookDir)/\(bookName)/expected")        
         let expectedRptFile = expectedPath.appendingPathComponent("\(bookName)\(sfx).json")
         let expectedRpt = try JSONDecoder().decode(AlignmentReport.self, from: Data(contentsOf: expectedRptFile))
         let storyAligner = StoryAligner()
         let alignmentResult = try await storyAligner.alignStory(session: session)
         
+        print( "Running epub check" )
         try runEpubCheck(alignmentResult.alignedEpubURL)
         
         let ckSum = try runEpubStrip(alignmentResult.alignedEpubURL)
@@ -236,7 +236,11 @@ extension TestFullBooks {
     func testDragonsteelPrime() async throws {
         try await runTest(for: "DragonsteelPrime")
     }
+    func testAliceInWonderland() async throws {
+        try await runTest(for: "AliceInWonderland")
+    }
 }
+
 
 
 class TestEpub2Books: XCTestCase, FullBookTester {

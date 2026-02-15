@@ -69,7 +69,9 @@ public struct EpubParser : AlignmentSessionProviding {
             }
             docResources.formUnion(itemResourceUrls)
             
-            let xhtmlSentences = try XHTMLTagger(session: session).getXHtmlSentences(from: xmlText)
+            let granularity:Granularity = sessionConfig.granularity.useWordTokenizer ? .sentence : sessionConfig.granularity
+            
+            let xhtmlSentences = try EpubXhtmlTextParser.getXHtmlSentences(from: xmlText, granularity:granularity)
 
             let spineItemIndex = spine.item(forIdRef: opfManifestItem.id)?.index ?? -1
 

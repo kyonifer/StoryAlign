@@ -10,7 +10,6 @@
 import XCTest
 @testable import StoryAlignCore
 import Foundation
-import NaturalLanguage
 
 fileprivate let session = try! buildTestSession()
 fileprivate let aligner = Aligner(session: session)
