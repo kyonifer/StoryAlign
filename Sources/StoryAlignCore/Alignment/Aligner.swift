@@ -132,31 +132,6 @@ public struct Aligner : AlignmentSessionProviding, Sendable {
             }
             progressTracker.updateProgress(for: .align, event: .end)
             return combinedChapters
-            
-            /*
-             guard let expansion = sessionConfig.granularityExpansion,
-                   let scope = expansion.scope else {
-                 return refined
-             }
-            let retokenizedManifestItems = try refined.map { chapter in
-                let item = chapter.manifestItem
-                guard let xmlData = item.xmlData else {
-                    return item
-                }
-                let xmlText = String( data: xmlData, encoding: .utf8) ?? ""
-                let sentences = try EpubXhtmlTextParser.getXHtmlSentences(from: xmlText, granularity: scope)
-                let retokenizedItem = item.with(xhtmlSentences:sentences)
-                return retokenizedItem
-            }
-            
-            let sentenceChapters = try await align(manifestItems: retokenizedManifestItems, fullTranscription: fullTranscription, transcriptionNgramIndex: transcriptionNgramIndex)
-            let combinedChapters = refined.enumerated().map { (index,phraseChapter) in
-                let sentenceChapter = sentenceChapters[index]
-                let combinedChapter = phraseChapter.with( alignedSentences:sentenceChapter.alignedSentences, alignedWords:phraseChapter.alignedSentences)
-                return combinedChapter
-            }
-            return combinedChapters
-             */
         }
 
         progressTracker.updateProgress(for: .align, event: .end)
@@ -1508,9 +1483,6 @@ extension Aligner {
         
         let sentences = Array(alignedSentences[(prevFoundSentence.sentenceId-chapterSentenceIdOffset) ... (nextFoundSentence.sentenceId-chapterSentenceIdOffset)])
         
-        //let segmentIndexes = sentences.flatMap { $0.sentenceRange.segmentIndexes }
-        //let segments = segmentIndexes.map { segments[$0] }
-        
         let totalVlen = sentences.map { sentence in
             return ( sentence.xhtmlSentence + " " ).voiceLength
         } .reduce(0, +)
@@ -1544,15 +1516,7 @@ extension Aligner {
         
         for alignedSentence in alignedSentences {
             let sentenceRange = alignedSentence.sentenceRange
-            let chapterSentence = alignedSentence.xhtmlSentence
-            
-            if chapterSentence.isEmpty || chapterSentence.isAllWhiteSpaceOrPunct {
-                if chapterSentence.count < 3 {
-                    //these are usually single " or a ". or similar. They should be pushed off the the next sentence or appended to previous one.
-                    logger.log(.debug, "FIXME \(chapterSentence)" )
-                }
-            }
-            
+
             let rebuilt = rebuildIfNeeded(alignedSentence: alignedSentence, alignedSentences: alignedSentences)
             for r in rebuilt {
                 if !rebuiltIds.contains(r.sentenceId) {
@@ -1571,10 +1535,11 @@ extension Aligner {
                 
                 // If the end time is not greater than the start time, adjust it.
                 if sentenceRange.end.roundToMs() <= sentenceRange.start.roundToMs() {
-                    sentenceRange.end = sentenceRange.start + 0.001
+                    sentenceRange.end = sentenceRange.start.roundToMs() + 0.001
                     logger.log(.debug, "Expanded empty sentence range to avoid zero duration.")
                 }
             }
+
             let nuSentence = alignedSentence.with(sentenceRange: sentenceRange, matchType: alignedSentence.matchType)
             expandedSentences.append(nuSentence)
         }
