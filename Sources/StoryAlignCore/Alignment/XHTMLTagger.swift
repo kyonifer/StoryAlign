@@ -641,7 +641,7 @@ extension XHTMLTagger {
             taggedXml: body
         )
 
-        try  DupSpanMerger().mergeDupSpans(in: doc, anchorSpanPfx: chapterId)
+        try  DupSpanMerger().mergeDupSpans(in: doc, anchorSpanPfx: chapterId, logger: logger)
         //try  mergeDupSpans(in: doc, chapterId: chapterId)
 
         /*
