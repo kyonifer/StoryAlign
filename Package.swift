@@ -70,9 +70,10 @@ let package = Package(
             ],
         ),
         .binaryTarget(
-        name: "WhisperFramework",
-        url: "https://codeberg.org/richwaters/whisper.cpp-static-binaries/releases/download/v1.8.2-static-xcframework/whisper-v1.8.2.xcframework.static.zip",
-        checksum: "a8b3947d4b2b63d90fca71613aa0369180a68f80859318eacb66bc80b8daffe1"
+            name: "WhisperFramework",
+            url: "https://codeberg.org/richwaters/whisper.cpp-static-binaries/releases/download/v1.8.3-static-xcframework/whisper-v1.8.3.xcframework.static.zip",
+            checksum: "7f4786f0645964f7c1d10537b30d24577aa196b9d76f73a60b50a3216af6ed45"
         ),
+
     ]
 )
