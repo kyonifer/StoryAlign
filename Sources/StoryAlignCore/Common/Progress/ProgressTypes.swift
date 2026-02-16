@@ -50,7 +50,7 @@ public enum ProgressStageEvent : Int, Sendable {
 /// Stages are planned up-front based on config (for example: reports can be omitted, and word alignment
 /// only runs for certain granularities).
 ///
-public enum ProgressStage: String, OrderedCaseIterable, Codable, Sendable {
+public enum ProgressStage: String, OrderedCaseIterable, Codable, CodingKeyRepresentable, Sendable {
     case epub
     case audio
     case model

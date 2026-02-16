@@ -137,7 +137,7 @@ extension FullBookTester {
         let storyAligner = StoryAligner()
         let alignmentResult = try await storyAligner.alignStory(session: session)
         
-        print( "Running epub check" )
+        print( "\nRunning epub check" )
         try runEpubCheck(alignmentResult.alignedEpubURL)
         
         let ckSum = try runEpubStrip(alignmentResult.alignedEpubURL)
@@ -177,11 +177,6 @@ extension FullBookTester {
         let scriptPath = "/usr/bin/env"
         let output = try runScript(scriptPath, args: [ "bash", "epubcheck", "--quiet", file.path() ] )
         if output.isEmpty {
-            return
-        }
-
-        // Ignore .ncx errors. These are epub2 components that are in original epub and not used in epub3
-        if output.uppercased().starts(with: "ERROR(NCX-001)") {
             return
         }
 

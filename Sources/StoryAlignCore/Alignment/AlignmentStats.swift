@@ -203,7 +203,7 @@ public class AlignmentReportBuilder : AlignmentSessionProviding {
             return "macOS \(v.majorVersion).\(v.minorVersion)"
         }()
         
-        let stageRunTimes = progressTracker.completedStageRunTimes
+        let stageRunTimes = progressTracker.completedStageRunTimes.mapValues { $0.roundToMs()}
 
         let rpt = AlignmentReport(
             toolTitle: toolTitle,
@@ -257,7 +257,9 @@ public class AlignmentReportBuilder : AlignmentSessionProviding {
     public var trancriptionStats:TranscriptionStats {
         var transcriptionStats = rawTranscriptions.reduce(TranscriptionStats()) { $0 + TranscriptionStats(segments: $1.segments) }
         let medianPace = rawTranscriptions.flatMap { $0.segments }.map { $0.secondsPerWord }.median()
-        transcriptionStats.medianPace = medianPace
+        transcriptionStats.medianPace = medianPace.roundToMs()
+        transcriptionStats.averagePace = transcriptionStats.averagePace.roundToMs()
+        transcriptionStats.avgSecsPerVoiceLen = transcriptionStats.avgSecsPerVoiceLen.roundToMs()
         return transcriptionStats
     }
     
@@ -266,7 +268,14 @@ public class AlignmentReportBuilder : AlignmentSessionProviding {
             return nil
         }
         let sentences = zscoreTuples.map { (alignedSentence, zscore) in
-            let chapterSentence = ChapterReport.ReportSentence(chapterSentenceId: alignedSentence.sentenceId, chapterSentence: alignedSentence.xhtmlSentence, transcriptionSentence: alignedSentence.sentenceRange.sentenceText, duration: alignedSentence.sentenceRange.duration, pace: alignedSentence.secondsPerWord, zscore: zscore)
+            let chapterSentence = ChapterReport.ReportSentence(
+                chapterSentenceId: alignedSentence.sentenceId,
+                chapterSentence: alignedSentence.xhtmlSentence,
+                transcriptionSentence: alignedSentence.sentenceRange.sentenceText,
+                duration: alignedSentence.sentenceRange.duration.roundToMs(),
+                pace: alignedSentence.secondsPerWord.roundToMs(),
+                zscore: zscore?.roundToMs()
+            )
             return chapterSentence
         }
         return ChapterReport(
