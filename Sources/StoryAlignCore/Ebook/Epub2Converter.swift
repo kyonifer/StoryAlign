@@ -16,9 +16,6 @@ struct Epub2Converter {
         let navXhtml = convertTocToNav(from: epub)
         let navPath = epub.opfURL.deletingLastPathComponent().appendingPathComponent(AssetPaths.nav)
         try navXhtml.write(to: navPath, atomically: true, encoding: .utf8)
-        if let ncxUrl = epub.ncxURL {
-            try? FileManager.default.removeItem(at: ncxUrl)
-        }
     }
 }
 
@@ -50,21 +47,13 @@ extension Epub2Converter {
         if let guide = try doc.select("guide").first() {
             try guide.remove()
         }
-        if let spine = try doc.select("spine").first() {
-            try spine.removeAttr("toc")
-        }
-        
+
         guard let manifest = try doc.select("manifest").first() else {
             throw StoryAlignError("Manifest not found.")
         }
 
         try DomHelpers.addItem(to: manifest, id:"nav", href: AssetPaths.nav, mediaType: "application/xhtml+xml", properties:"nav")
-        
-        if let ncx = epub.ncx {
-            if let ncxItem = try? manifest.select("item[id=\"\(ncx.ncxId)\"]").first() {
-                try? ncxItem.remove()
-            }
-        }
+
     }
     
     //func convertTocToNav( from epub:EpubDocument ) -> String {
@@ -316,6 +305,29 @@ extension Epub2Converter {
             }
             
             try el.remove()
+        }
+    }
+
+}
+
+extension Epub2Converter {
+    func cleanupNcx( epub:EpubDocument, doc:Document ) throws {
+        
+        if let ncx = epub.ncx {
+            guard let manifest = try doc.select("manifest").first() else {
+                throw StoryAlignError("Manifest not found.")
+            }
+            if let ncxItem = try? manifest.select("item[id=\"\(ncx.ncxId)\"]").first() {
+                try? ncxItem.remove()
+            }
+        }
+        
+        if let spine = try doc.select("spine").first() {
+            try spine.removeAttr("toc")
+        }
+        
+        if let ncxUrl = epub.ncxURL {
+            try? FileManager.default.removeItem(at: ncxUrl)
         }
     }
 

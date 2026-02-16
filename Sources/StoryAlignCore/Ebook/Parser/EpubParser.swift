@@ -40,7 +40,7 @@ public struct EpubParser : AlignmentSessionProviding {
         var docResources:Set<URL> = []
         
         let nav:EpubNav? = try EpubNavParser().parseNav(from: opfFullURL, opfManifestItems: opfManifestItems )
-        let ncx:Epub2Ncx? = metadata.isEpub2 ? try? EpubNcxParser().parseNcx( from:opfFullURL, opfManifestItems: opfManifestItems, spine: spine ) : nil
+        let ncx:Epub2Ncx? = try? EpubNcxParser().parseNcx( from:opfFullURL, opfManifestItems: opfManifestItems, spine: spine )
 
 
         let manifest = try opfManifestItems.compactMap { (opfManifestItem) -> EpubManifestItem? in

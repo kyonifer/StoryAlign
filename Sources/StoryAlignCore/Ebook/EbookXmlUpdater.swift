@@ -126,10 +126,12 @@ extension EpubXmlUpdater {
             throw StoryAlignError("Invalid OPF data")
         }
         let document = try SwiftSoup.parse(xmlString, "", Parser.xmlParser() )
-        
+
+        let epub2Converter = Epub2Converter()
         if eBook.isEpub2 {
-            try Epub2Converter().update(epub: eBook, doc: document)
+            try epub2Converter.update(epub: eBook, doc: document)
         }
+        try epub2Converter.cleanupNcx(epub: eBook, doc: document)
         
         try updateOpfContribAndModTime( in: document )
         try fixMissingResources(in: document, eBook: eBook)
