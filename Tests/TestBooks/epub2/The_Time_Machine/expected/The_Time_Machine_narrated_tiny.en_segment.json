@@ -25,10 +25,10 @@
         {
           "chapterSentence" : "> ",
           "chapterSentenceId" : 2,
-          "duration" : 0.0799999999999983,
-          "pace" : 0.0799999999999983,
+          "duration" : 0.08,
+          "pace" : 0.08,
           "transcriptionSentence" : " I",
-          "zscore" : -1.509889908256713
+          "zscore" : -1.51
         }
       ]
     }
@@ -44,7 +44,7 @@
   "rebuiltSentences" : [
 
   ],
-  "runtime" : 68.136684875,
+  "runtime" : 65.791726958,
   "score" : 99.9,
   "shortDurationSentences" : [
 
@@ -52,32 +52,24 @@
   "slowPaceSentences" : [
 
   ],
-  "stageRunTimes" : [
-    "audio",
-    0.81684,
-    "export",
-    2.125744458,
-    "epub",
-    0.434377667,
-    "xml",
-    1.815305792,
-    "alignWords",
-    0.745405583,
-    "model",
-    3.20449,
-    "transcribe",
-    44.5160915,
-    "align",
-    14.043337542
-  ],
-  "toolTitle" : "storyalign v1.1-dev",
+  "stageRunTimes" : {
+    "align" : 14.297,
+    "alignWords" : 0.783,
+    "audio" : 0.838,
+    "epub" : 0.434,
+    "export" : 2.195,
+    "model" : 0.161,
+    "transcribe" : 44.715,
+    "xml" : 1.995
+  },
+  "toolTitle" : "storyalign v1.2-beta2-dev",
   "transcriptionStats" : {
-    "averagePace" : 0.3618725120889427,
-    "avgSecsPerVoiceLen" : 0.08334415491180688,
+    "averagePace" : 0.362,
+    "avgSecsPerVoiceLen" : 0.083,
     "endGaps" : 1006,
     "fastPaceThreshold" : 0.15,
     "fastPaced" : 0,
-    "medianPace" : 0.34558441558441655,
+    "medianPace" : 0.346,
     "repaired" : 0,
     "segmentsCount" : 2396,
     "startGaps" : 200
