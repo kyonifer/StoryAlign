@@ -71,7 +71,7 @@ doRunForConfig() {
 
     EPUBSTRIP="${package_root}/scripts/epubstrip.sh"
 
-    #swift run storyalign --report=json --granularity=${GRANULARITY} --outfile=${NARRATED}.epub ${BOOK}.epub ${BOOK}.m4b
+
     args=(--report=json --granularity=${GRANULARITY})
     if [ -n "${START_CHAPTER}" ]; then
         args+=(--start-chapter="${START_CHAPTER}")
@@ -85,8 +85,13 @@ doRunForConfig() {
     #    fi
     args+=(--outfile=${NARRATED}.epub)
 
-    echo swift run storyalign "${args[@]}" ${BOOK}.epub ${BOOK}.m4b
-    swift run storyalign "${args[@]}" ${BOOK}.epub ${BOOK}.m4b
+    if [ -f "${BOOK}.zip" ]; then
+        audioBook="${BOOK}.zip"
+    else 
+        audioBook="${BOOK}.m4b"
+    fi
+    echo swift run storyalign "${args[@]}" ${BOOK}.epub ${audioBook}
+    swift run storyalign "${args[@]}" ${BOOK}.epub ${audioBook}
 
     checksum=`${EPUBSTRIP} ${NARRATED}.epub`
 

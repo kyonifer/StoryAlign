@@ -32,7 +32,6 @@ public struct StoryAligner {
     ///
     public func alignStory( session:AlignmentSession ) async throws -> AlignmentResult {
         let epubURL = session.request.epubURL
-        let audioURL = session.request.audioBookURLs.first!
         
         if let expansion = session.config.granularityExpansion, let scope = expansion.scope {
             if scope <= session.config.granularity {
@@ -40,7 +39,7 @@ public struct StoryAligner {
             }
         }
         let epub = try await EpubParser(session: session).parse(url:epubURL)
-        let audioBook = try await M4BParser(session: session).parse(url: audioURL, extractingInto: epub.opfURL.deletingLastPathComponent())
+        let audioBook = try await AudioFileProcessor(session: session).process(audioURLs: session.request.audioBookURLs, epub: epub)
         let transcriber = TranscriberFactory.transcriber(session: session)
         let transcriptions = try await transcriber.transcribe(audioBook: audioBook, for: epub)
         let alignedChapters = try await Aligner(session: session).align(ebook: epub, audioBook: audioBook, rawTranscriptions: transcriptions)
@@ -55,8 +54,8 @@ public struct StoryAligner {
         }
 
         let reportBuilder = AlignmentReportBuilder(session: session, alignedChapters: alignedChapters, rawTranscriptions: transcriptions)
-        let rpt = try reportBuilder.buildReport( epubPath: epubURL, audioPath: audioURL, outPath: outputURL)
-        
+        let rpt = try reportBuilder.buildReport( epubPath: epubURL, audioPath: session.request.audioBookURLs[0], outPath: outputURL)
+
         return AlignmentResult(alignedEpubURL: outputURL, report: rpt)
     }
 }

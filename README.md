@@ -50,9 +50,9 @@ storyalign --list-chapters \<ebook\>
 ─────
 
 ### Arguments:
-\<ebook\>         The input ebook file (in .epub format)
+\<ebook\>         The input ebook file in .epub format.
 
-\<audiobook\>    The input audiobook file (in .m4b format).
+\<audio-file\>    One or more audio files. The preferred format is ".m4b", but ".mp3" or a single ".zip" file is also supported.
 
 ### Options:
 **--outfile**=\<file\>  

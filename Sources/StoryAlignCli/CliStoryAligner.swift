@@ -20,7 +20,7 @@ struct CliStoryAligner {
         let persistedState = try PersistedStoryAlignState(with:session, runStage: runStage)
         
         let epubURL = alignmentSession.request.epubURL
-        let audioURL = alignmentSession.request.audioBookURLs.first!
+        let audioURLs = alignmentSession.request.audioBookURLs
         
         let (eBook,didRunEpub) = try await  loadOrParseEBook(from: epubURL, persistedState: persistedState , runStage: runStage)
         if didRunEpub {
@@ -30,7 +30,7 @@ struct CliStoryAligner {
         if runStage < .audio {
             return nil
         }
-        let (audioBook,didRunAudio) = try await loadOrParseAudioBook(from: audioURL, extractingInto: eBook.opfURL.deletingLastPathComponent(), persistedState: persistedState, runStage: runStage)
+        let (audioBook,didRunAudio) = try await loadOrParseAudioBook(from: audioURLs, epub:eBook, extractingInto: eBook.opfURL.deletingLastPathComponent(), persistedState: persistedState, runStage: runStage)
         if didRunAudio {
             try persistIfApplicable(eBook: eBook, audioBook: audioBook )
         }
@@ -81,8 +81,8 @@ struct CliStoryAligner {
         }
 
         let reportBuilder = AlignmentReportBuilder(session: session, alignedChapters: alignedChapters, rawTranscriptions: transcriptions)
-        let rpt = try reportBuilder.buildReport( epubPath: epubURL, audioPath: audioURL, outPath: outputURL)
-        
+        let rpt = try reportBuilder.buildReport( epubPath: epubURL, audioPath: session.request.audioBookURLs[0], outPath: outputURL)
+
         return rpt
     }
 }
@@ -102,14 +102,14 @@ private extension CliStoryAligner {
         return (epub,true)
     }
     
-    private func loadOrParseAudioBook( from url:URL,  extractingInto:URL, persistedState: PersistedStoryAlignState?, runStage:ProcessingStage) async throws -> (audioBook:AudioBook,didRun:Bool) {
+    private func loadOrParseAudioBook( from urls:[URL], epub:EpubDocument,  extractingInto:URL, persistedState: PersistedStoryAlignState?, runStage:ProcessingStage) async throws -> (audioBook:AudioBook,didRun:Bool) {
         if runStage != .audio {
             if let audiobook = persistedState?.audioBook {
                 return (audiobook, false)
             }
         }
         logger.log(.timestamp, "Parsing audio ... ")
-        let audioBook = try await M4BParser(session: session).parse(url: url, extractingInto: extractingInto)
+        let audioBook = try await AudioFileProcessor(session: self.session).process(audioURLs: urls, epub: epub)
         logger.log(.timestamp, "Audio extraction complete")
         return (audioBook, true)
     }

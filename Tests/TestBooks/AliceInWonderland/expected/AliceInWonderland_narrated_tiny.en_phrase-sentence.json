@@ -89,7 +89,7 @@
 
   ],
   "modelName" : "ggml-tiny.en",
-  "osVersion" : "macOS 26.2",
+  "osVersion" : "macOS 26.3",
   "rebuiltSentences" : [
     {
       "chapterId" : "chapter-2.xhtml",
@@ -229,7 +229,7 @@
       ]
     }
   ],
-  "runtime" : 82.566542583,
+  "runtime" : 80.57456175,
   "score" : 42.04,
   "shortDurationSentences" : [
 
@@ -238,15 +238,15 @@
 
   ],
   "stageRunTimes" : {
-    "align" : 33.439,
-    "audio" : 0.694,
-    "epub" : 0.882,
-    "export" : 4.649,
-    "model" : 0.154,
-    "transcribe" : 41.16,
-    "xml" : 0.921
+    "align" : 31.705,
+    "audio" : 0.674,
+    "epub" : 0.889,
+    "export" : 4.672,
+    "model" : 0.156,
+    "transcribe" : 40.771,
+    "xml" : 1.038
   },
-  "toolTitle" : "storyalign v1.2-beta2-dev",
+  "toolTitle" : "storyalign v1.2-beta3-dev",
   "transcriptionStats" : {
     "averagePace" : 0.362,
     "avgSecsPerVoiceLen" : 0.085,

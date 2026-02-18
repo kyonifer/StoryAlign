@@ -8,7 +8,7 @@
       "granularity": "segment",
       "startChapter": "I. Introduction",
       "endChapter": "item19",
-      "expectedSha256": "2b11c14ff353db1888a72516fa9799c139d8d845e0e55274db8126e2fa070ac9"
+      "expectedSha256": "f9ec8e4dcc56a5bc45a3980d84924dd78d323ddd57d7e349a822568e0ae8ffed"
     }
   ]
 }

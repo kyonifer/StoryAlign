@@ -41,7 +41,7 @@ public struct AudioFile : Codable, Hashable, Sendable {
         "audio_\(filePath.deletingPathExtension().lastPathComponent)"
     }
     var mediaType:String {
-        "audio/mp4"
+        EpubMediaTypes.mediaTypeForExtension[filePath.pathExtension] ?? "audio/mp4"
     }
 }
 

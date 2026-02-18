@@ -14,6 +14,21 @@ struct AvAudioLoader : AudioLoader {
 
     func getChapters(from url: URL) async throws -> [ChapterInfo] {
         let asset = AVURLAsset(url: url)
+        
+        if url.pathExtension == "mp3" {
+            let title = await getTitleStringFromMp3(url: url) ?? url.lastPathComponent
+            let duration = try await asset.load(.duration)
+            let seconds = duration.seconds
+            guard seconds.isFinite && seconds > 0 else {
+                logger.log( .warn, "Cannot process mp3 \(title): No duration.")
+                return []
+            }
+
+            let chapter = ChapterInfo(start: 0, end: seconds, title: title)
+            return [chapter]
+        }
+        
+        
         let locales = try await asset.load(.availableChapterLocales)
         guard let locale = locales.first else {
             return []
@@ -42,7 +57,12 @@ struct AvAudioLoader : AudioLoader {
         return chapters
     }
     
-    func extractAudio(from url: URL, using audioFileInfo: AudioFile) async throws {
+    func extractAudio(from url: URL, using audioFileInfo: AudioFile) async throws  {
+        if url.pathExtension == "mp3" {
+            try FileManager.default.copyItem(at: url, to: audioFileInfo.filePath)
+            return
+        }
+        
         let asset = AVURLAsset(url: url)
             
         let start = CMTime(seconds: audioFileInfo.startTmeInterval, preferredTimescale: 600)
@@ -54,11 +74,19 @@ struct AvAudioLoader : AudioLoader {
         }
         exportSession.timeRange = timeRange
         try await exportSession.export( to: audioFileInfo.filePath,  as: .m4a )
+        return
     }
     
     
     func decode( from fileURL: URL ) async throws -> [Float] {
         return try load16kMonoPCM_viaAVAudioFile(fileURL)
+    }
+    
+    func outputPathExtension(from url: URL) async throws -> String {
+        if url.pathExtension == "mp3" {
+            return url.pathExtension
+        }
+        return "m4a"
     }
 }
 
@@ -140,5 +168,26 @@ extension AvAudioLoader {
         }
         
         return out
+    }
+    
+    func getTitleStringFromMp3(url: URL) async -> String? {
+        let audioAsset = AVURLAsset(url: url)
+        do {
+            let commonMetadataItems = try await audioAsset.load(.commonMetadata)
+
+            let titleMetadataItem = AVMetadataItem.metadataItems(
+                from: commonMetadataItems,
+                filteredByIdentifier: .commonIdentifierTitle
+            ).first
+
+            if let titleString = try await titleMetadataItem?.load(.stringValue),
+               !titleString.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                return titleString
+            }
+
+            return nil
+        } catch {
+            return nil
+        }
     }
 }

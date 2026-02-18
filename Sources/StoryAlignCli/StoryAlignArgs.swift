@@ -31,8 +31,8 @@ struct StoryAlignArgs: CliArgs {
     var ebook: String {
         positionals?.first ?? ""
     }
-    var audioBook: String {
-        positionals?.last ?? ""
+    var audioBooks: [String] {
+        Array( positionals?.dropFirst() ?? [] )
     }
 
     enum CodingKeys: String, CodingKey, CaseIterable {
@@ -74,8 +74,8 @@ struct StoryAlignArgs: CliArgs {
     var epubURL : URL {
         URL(fileURLWithPath: ebook)
     }
-    var audioBookURL : URL {
-        URL(fileURLWithPath: audioBook)
+    var audioBookURLs : [URL] {
+        audioBooks.map { URL(fileURLWithPath: $0) }
     }
 }
 

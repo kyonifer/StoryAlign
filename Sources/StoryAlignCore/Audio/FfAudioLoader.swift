@@ -33,7 +33,12 @@ struct FfAudioLoader : AudioLoader {
     
     
     
-    func extractAudio( from url:URL, using audioFileInfo:AudioFile ) async throws {
+    func extractAudio( from url:URL, using audioFileInfo:AudioFile ) async throws  {
+        if url.pathExtension == "mp3" {
+            try FileManager.default.copyItem(at: url, to: audioFileInfo.filePath)
+            return
+        }
+
         let args = [
             "-vn",
             "-ss",
@@ -48,22 +53,40 @@ struct FfAudioLoader : AudioLoader {
         ]
         
         try await FfMpegger(session: session).run(withArguments: args)
+        return
     }
     
-    /*
-    func getTrackInfo( from url:URL ) async throws -> AudioBookInfo {
-        let ffTrackInfo:FfmpegTrackInfo = try await FFProber().run(withArguments: [
+    func getTrackInfo( from url:URL ) async throws -> FfmpegTrackInfo {
+        let ffTrackInfo:FfmpegTrackInfo = try await FfProber().run(withArguments: [
             "-i",
             url.absoluteString,
             "-show_format",
             "-of",
-            "json"
+            "json",
+            "-select_streams",
+            "a:0",
+            "-show_entries",
+            "stream=codec_name"
         ])
-        return ffTrackInfo.format
+        return ffTrackInfo
     }
-     */
     
     func getChapters( from url:URL ) async throws -> [ChapterInfo] {
+        
+
+        if url.pathExtension == "mp3" {
+            let bookInfo = try await getTrackInfo(from: url)
+            let title = bookInfo.format.tags?.title ?? url.lastPathComponent
+            let duration = Double( bookInfo.format.duration ?? "0.0" ) ?? 0.0
+            guard duration.isFinite && duration > 0 else {
+                logger.log( .warn, "Cannot process mp3 \(title): No duration.")
+                return []
+            }
+            let start = Double( bookInfo.format.startTime ?? "0.0" ) ?? 0.0
+            let chapter = ChapterInfo( start: start, end: duration , title: title  )
+            return [chapter]
+        }
+
         let ffChapters:FfmpegChapters = try await FfProber().run(withArguments: [
             "-i",
             url.absoluteString,
@@ -79,6 +102,16 @@ struct FfAudioLoader : AudioLoader {
     
     func loadAudio(url: URL) throws -> Data {
         return try Data(contentsOf: url)
+    }
+    
+    func outputPathExtension(from url: URL) async throws -> String {
+        if url.pathExtension == "mp3" {
+            return url.pathExtension
+        }
+        let bookInfo = try await getTrackInfo(from: url)
+        let codec = bookInfo.streams?.first?.codecName ?? "mp4"
+        let pathExtension = AudioCodecsToExtensions.pathExtension(forCodec: codec) ?? "mp4"
+        return pathExtension
     }
 }
 
@@ -104,6 +137,14 @@ struct FfChapterInfo: Codable {
 
     struct Tags: Codable {
         let title: String?
+    }
+}
+
+struct FfAudioBookStream: Decodable {
+    let codecName: String?
+    
+    enum CodingKeys: String, CodingKey {
+        case codecName = "codec_name"
     }
 }
 
@@ -170,6 +211,7 @@ struct FfTags: Codable {
 
 struct FfmpegTrackInfo: Decodable {
     let format: FfAudioBookInfo
+    let streams:[FfAudioBookStream]?
 }
 struct FfmpegChapters: Decodable {
     let chapters: [FfChapterInfo]

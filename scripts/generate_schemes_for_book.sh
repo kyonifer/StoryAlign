@@ -49,7 +49,16 @@ order_schemes() {
 
 bookName=$(basename -s .epub "$epub")
 bookName=$(basename -s .m4b "$bookName")
-bookPath=$(dirname "$epub")
+#bookPath=$(dirname "$epub")
+resolvedEpub="$(resolve_path "$epub")"
+bookPath="${resolvedEpub:h}"
+
+# audio candidates in same directory as the resolved epub
+audioFiles=( "$bookPath"/*.(m4b|mp3|zip)(N) )
+if (( ${#audioFiles[@]} == 0 )); then
+  echo >&2 "No .m4b/.mp3/.zip files found in: $bookPath"
+  exit 1
+fi
 
 tmpdir="/tmp/storyalign/${bookName}"
 logLevel="info"
@@ -57,8 +66,8 @@ logLevel="info"
 baseArgs=(
   --session-dir="$tmpdir"
   "${flags[@]}"
-  "$(resolve_path "$bookPath/${bookName}.epub")"
-  "$(resolve_path "$bookPath/${bookName}.m4b")"
+  "$resolvedEpub"
+  "${audioFiles[@]}"
 )
 OTHER_ARGS=("${baseArgs[@]}")
 

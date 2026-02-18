@@ -12,10 +12,11 @@ public enum AudioLoaderType: String, Codable, CaseIterable,Sendable {
     case ffmpeg
 }
 
-protocol AudioLoader : AlignmentSessionProviding {
+protocol AudioLoader : AlignmentSessionProviding , Sendable {
     func decode( from fileURL: URL ) async throws -> [Float]
     func getChapters( from url:URL ) async throws -> [ChapterInfo]
     func extractAudio( from url:URL, using audioFileInfo:AudioFile ) async throws
+    func outputPathExtension( from url:URL) async throws -> String
 }
 
 struct AudioLoaderFactory {

@@ -20,14 +20,14 @@ struct StoryAlignHelp {
     static let subsectionSep = "─────"
     //static let subsectionSep = "⸺"
     
-    static let synopsis = "Synopsis: A tool that merges an ebook with an audiobook to produce an enriched ebook with narration."
+    static let synopsis = "Synopsis: A tool that combines an ebook with an audiobook to produce an enriched read-aloud ebook with synchronized narration."
     
     static let usage = """
     Basic Usage:
-      \(toolName) <ebook> <audiobook>
+      \(toolName) <ebook> <audio-file> [<audio-file> ...]
     
     Full Usage:
-      \(toolName) [--outfile=<file>] [--granularity=\(orGranularity)[:[<expansion>]]] [--whisper-model=<file>] [--audio-loader=\(orAudioLoader)] [--log-level=\(orLogLevel)] [--progress=\(orProgressKind)] [--throttle] [--start-chapter=<chapter (name|id)>] [--end-chapter=<chapter (name|id)>] [--report=\(orReportType)] [--whisper-beam-size=<number>] [--whisper-dtw] [--session-dir=<directory>] [--stage=\(orStages)] [--help] [--version] [--help-md] <ebook> <audiobook>
+      \(toolName) [--outfile=<file>] [--granularity=\(orGranularity)[:[<expansion>]]] [--whisper-model=<file>] [--audio-loader=\(orAudioLoader)] [--log-level=\(orLogLevel)] [--progress=\(orProgressKind)] [--throttle] [--start-chapter=<chapter (name|id)>] [--end-chapter=<chapter (name|id)>] [--report=\(orReportType)] [--whisper-beam-size=<number>] [--whisper-dtw] [--session-dir=<directory>] [--stage=\(orStages)] [--help] [--version] [--help-md] <ebook> <audio-file> [<audio-file> ...]
     
     Other Usage:
       \(toolName) --list-chapters <ebook>
@@ -35,9 +35,9 @@ struct StoryAlignHelp {
     
     static let argsDescription = """
     Arguments:
-      <ebook>         The input ebook file (in .epub format)
+      <ebook>         The input ebook file in .epub format.
 
-      <audiobook>    The input audiobook file (in .m4b format).
+      <audio-file>    One or more audio files. The preferred format is ".m4b", but ".mp3" or a single ".zip" file is also supported.
     """
                                                    
     static let optionsDescription = """

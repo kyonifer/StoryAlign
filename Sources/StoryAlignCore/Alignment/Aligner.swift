@@ -391,7 +391,6 @@ extension Aligner {
 
         usedOffsets.markUsed(index: manifestItem.spineItemIndex, start: startTranscriptionOffset, end: 0)
 
-        
         let (alignedSentences, skippedSentences, endTranscriptionOffset ) = try alignSentences( manifestItemName:manifestItem.name, chapterStartSentence: startSentence, xhtmlSentences: manifestItem.xhtmlSentences, transcription: transcription, startingTransOffset: startTranscriptionOffset )
 
         logger.log(.debug, "Found chapter starrt for \(manifestItem.id) at \(startTranscriptionOffset)")
@@ -753,11 +752,6 @@ extension Aligner {
                 let threshold = max(1, Int(Double(baseDist) / Double(drift + 1)))
                 
                 logger.log(.debug, "Seed:\(ws) Haystack size: \(haystack.count)")
-
-                /*
-                if manifestItemName == "chapter21" && sentenceIndex == 49 {
-                    let a = 1
-                }*/
 
                 if haystack.starts(with: query) {
                     foundMatch = (0, query, .exact)

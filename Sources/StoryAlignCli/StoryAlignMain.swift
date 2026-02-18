@@ -77,7 +77,7 @@ struct StoryAlignMain {
         
         let req = try AlignmentRequest(
             epubURL: storyAlignArgs.epubURL,
-            audioBookURLs: [storyAlignArgs.audioBookURL],
+            audioBookURLs: storyAlignArgs.audioBookURLs,
             sessionDir: storyAlignArgs.sessionDir
         )
         let cfg = AlignmentConfig(
@@ -156,12 +156,12 @@ struct StoryAlignMain {
 
 extension StoryAlignMain {
     static func validate(_ cli:StoryAlignArgs ) throws {
-        let audioExtensions = ["m4b", "mp4" ]
+        let audioExtensions = AudioFileProcessor.supportedExtensions + ["zip"]
         let epubExtensions = ["epub", "epub2", "epub3"]
         let fileMgr = FileManager.default
         let listChapters = cli.listChapters ?? false
 
-        if !listChapters && (cli.positionals ?? []).count != 2 {
+        if !listChapters && (cli.positionals ?? []).count < 2 {
             if let firstArg = cli.positionals?.first {
                 if !epubExtensions.contains( firstArg.pathExtension ) {
                     throw CliError( "Missing audiobook argument" )
@@ -185,12 +185,22 @@ extension StoryAlignMain {
             return
         }
         
-        if !audioExtensions.contains(cli.audioBook.pathExtension ) {
-            throw CliError( "Only audiobooks with the following extensions are allowed: \(audioExtensions.joined(separator: ", "))")
+        let firstAudioBook = cli.audioBooks[0]
+        let pathExtension = firstAudioBook.pathExtension
+        if pathExtension == "zip" && cli.audioBooks.count > 1 {
+            throw CliError("Only a single zip file is allowed. It cannot be combined with other audio files.")
         }
         
-        if !fileMgr.fileExists(atPath: cli.audioBook) {
-            throw CliError("Audiobook not found at: \(cli.audioBook)" )
+        if !audioExtensions.contains( pathExtension ) {
+            throw CliError( "Only audiobooks with the following extensions are allowed: \(audioExtensions.joined(separator: ", "))")
+        }
+        for audioBook in cli.audioBooks {
+            if audioBook.pathExtension != pathExtension {
+                throw CliError( "All audio inputs must have the same file extension" )
+            }
+            if !fileMgr.fileExists(atPath: audioBook) {
+                throw CliError("Audiobook not found at: \(audioBook)" )
+            }
         }
         
         if fileMgr.fileExists(atPath: cli.outputURL.path) {

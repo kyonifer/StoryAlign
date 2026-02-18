@@ -1,0 +1,12 @@
+{
+  "audioBookURL": "https://archive.org/compress/memoirsherlockholmesver4_2507_librivox/formats=64KBPS%20MP3&file=/memoirsherlockholmesver4_2507_librivox.zip",
+  "epubURL": "https://standardebooks.org/ebooks/arthur-conan-doyle/the-memoirs-of-sherlock-holmes/downloads/arthur-conan-doyle_the-memoirs-of-sherlock-holmes_advanced.epub?source=download",
+  "epubSha256": "f38d546f9e751c088d9e33fb68b7cee6048d8026b6f948dead7e9827bacc232d",
+  "testConfigs": [
+    {
+      "modelName": "ggml-tiny.en.bin",
+      "granularity": "group",
+      "expectedSha256": "83899cecb632a8903b5b48aefee4e4be92f80a64a8c8fdea12b06d681982c6f2"
+    }
+  ]
+}

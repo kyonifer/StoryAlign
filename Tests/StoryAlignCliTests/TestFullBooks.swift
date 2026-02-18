@@ -85,7 +85,8 @@ extension FullBookTester {
     
     func runTest( for bookName:String, testInfo:TestBookInfo, testConfig:TestConfig) async throws {
         let epubURL = URL(fileURLWithPath: "\(testBookDir)/\(bookName)/\(bookName).epub")
-        let audioURL = URL(fileURLWithPath: "\(testBookDir)/\(bookName)/\(bookName).m4b")
+        let pathExtension = testInfo.audioBookURL?.absoluteString.suffix(4) == ".zip" ? "zip" : "m4b"
+        let audioURL = URL(fileURLWithPath: "\(testBookDir)/\(bookName)/\(bookName).\(pathExtension)")
         let fm = FileManager.default
         if !fm.fileExists(atPath: epubURL.path()) {
             if let downloadEpubUrl = testInfo.epubURL {
@@ -233,6 +234,9 @@ extension TestFullBooks {
     }
     func testAliceInWonderland() async throws {
         try await runTest(for: "AliceInWonderland")
+    }
+    func testMemoirsOfSherlockHolmes() async throws {
+        try await runTest(for: "MemoirsOfSherlockHolmes")
     }
 }
 

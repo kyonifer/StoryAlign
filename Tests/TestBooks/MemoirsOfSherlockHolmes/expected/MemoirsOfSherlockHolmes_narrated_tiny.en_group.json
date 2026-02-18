@@ -1,0 +1,282 @@
+{
+  "alignmentStats" : {
+    "chapterSentenceCount" : 6284,
+    "exactMatches" : 10,
+    "interpolated" : 3,
+    "matchesIgnoringAllPunctuation" : 1321,
+    "matchesIgnoringEndsPunctuation" : 1138,
+    "missedChapterSentences" : 27,
+    "missedChapters" : 2,
+    "nearMatchs" : 1950,
+    "recoverable" : 80,
+    "skipped" : 82,
+    "smilSpans" : 54742,
+    "trimmedLeadingMatches" : 1755,
+    "wordCount" : 95461
+  },
+  "audioPath" : "file:.\/Tests\/TestBooks\/MemoirsOfSherlockHolmes\/MemoirsOfSherlockHolmes.zip",
+  "beamSize" : 7,
+  "epubPath" : "file:.\/Tests\/TestBooks\/MemoirsOfSherlockHolmes\/MemoirsOfSherlockHolmes.epub",
+  "fastPaceSentences" : [
+    {
+      "chapterId" : "silver-blaze.xhtml",
+      "chapterName" : "Silver Blaze",
+      "sentences" : [
+        {
+          "chapterSentence" : "Simpson beat out the trainer’s brains with his heavy stick without receiving any injury from the small knife which Straker used in self-defence, and then the thief either led the horse on to some secret hiding-place, or else it may have bolted during the struggle, and be now wandering out on the moors. ",
+          "chapterSentenceId" : 157,
+          "duration" : 19.24,
+          "pace" : 0.363,
+          "transcriptionSentence" : " Simpson beat out the trainer's brains with his heavy stick without receiving any injury from the small knife which Strikger used in self-defense and then the thief either led the horse on to some secret hiding place or else it may have bolted during the struggle and be now wandering out on the moors.",
+          "zscore" : -5.689
+        }
+      ]
+    },
+    {
+      "chapterId" : "the-gloria-scott.xhtml",
+      "chapterName" : "The Gloria Scott",
+      "sentences" : [
+        {
+          "chapterSentence" : "A splintered boat and a number of crates and fragments of spars rising and falling on the waves showed us where the vessel had foundered; but there was no sign of life, and we had turned away in despair when we heard a cry for help, and saw at some distance a piece of wreckage with a man lying stretched across it. ",
+          "chapterSentenceId" : 412,
+          "duration" : 20.795,
+          "pace" : 0.335,
+          "transcriptionSentence" : " splintered boat and a number of crates and fragments of spars rising and falling on the waves showed us where the vessel had foundered , but there was no sign of life , and we had turned away in despair when we heard a cry for help and saw at some distance a piece of wreckage with a man lying stretched to cross it.",
+          "zscore" : -8.819
+        }
+      ]
+    },
+    {
+      "chapterId" : "the-musgrave-ritual.xhtml",
+      "chapterName" : "The Musgrave Ritual",
+      "sentences" : [
+        {
+          "chapterSentence" : "He was indeed a scion of one of the very oldest families in the kingdom, though his branch was a cadet one which had separated from the northern Musgraves some time in the sixteenth century, and had established itself in western Sussex, where the Manor House of Hurlstone is perhaps the oldest inhabited building in the county. ",
+          "chapterSentenceId" : 55,
+          "duration" : 22.04,
+          "pace" : 0.387,
+          "transcriptionSentence" : " He was indeed a sky-in of one of the very oldest families in the kingdom , though his branch was a cadet one which had separated from the northern muskraves some time in the 16th century , and it established itself in western Sussex , where the manor house of Hurlstone is perhaps the oldest inhabited building in the county.",
+          "zscore" : -20.463
+        }
+      ]
+    },
+    {
+      "chapterId" : "the-crooked-man.xhtml",
+      "chapterName" : "The Crooked Man",
+      "sentences" : [
+        {
+          "chapterSentence" : "The Colonel had been sitting in the dining-room, but hearing that his wife had returned he joined her in the morning-room. ",
+          "chapterSentenceId" : 118,
+          "duration" : 5.96,
+          "pace" : 0.284,
+          "transcriptionSentence" : " The Colonel had been sitting in the dining-room , but hearing that his wife had returned he joined her in the morning-room.",
+          "zscore" : -4.051
+        }
+      ]
+    },
+    {
+      "chapterId" : "the-naval-treaty.xhtml",
+      "chapterName" : "The Naval Treaty",
+      "sentences" : [
+        {
+          "chapterSentence" : "“Hum! ",
+          "chapterSentenceId" : 887,
+          "duration" : 0.1,
+          "pace" : 0.1,
+          "transcriptionSentence" : " I",
+          "zscore" : -2.404
+        }
+      ]
+    }
+  ],
+  "longDurationSentences" : [
+
+  ],
+  "missingChapterSentences" : [
+    {
+      "chapterName" : "Colophon",
+      "sentences" : [
+        "Colophon",
+        "The Memoirs of Sherlock Holmes was published in 1893 by Arthur Conan Doyle.",
+        "This ebook was produced for Standard Ebooks by David Grigg, and is based on transcriptions produced in 1997 and 2000 by Angela M. Cable, David Widger and David Brannan. for Project Gutenberg and on digital scans from various sources.",
+        "The cover page is adapted from The Great Fall of the Reichenbach, a painting completed in 1804 by J. ",
+        "M. W. ",
+        "Turner. ",
+        "The cover and title pages feature the League Spartan and Sorts Mill Goudy typefaces created in 2014 and 2009 by The League of Moveable Type.",
+        "This edition was released on January 20, 2026, 5:08 a.m. and is based on revision 2ca9ae4. ",
+        "The first edition of this ebook was released on May 23, 2018, 10:15 p.m. ",
+        "You can check for updates to this ebook, view its revision history, or download it for different ereading systems at standardebooks.org\/ebooks\/arthur-conan-doyle\/the-memoirs-of-sherlock-holmes.",
+        "The volunteer-driven Standard Ebooks project relies on readers like you to submit typos, corrections, and other improvements. ",
+        "Anyone can contribute at standardebooks.org."
+      ]
+    },
+    {
+      "chapterName" : "Uncopyright",
+      "sentences" : [
+        "Uncopyright",
+        " May you do good and not evil.  ",
+        "May you find forgiveness for yourself and forgive others.  ",
+        "May you share freely, never taking more than you give. ",
+        "Copyright pages exist to tell you that you can’t do something. ",
+        "Unlike them, this Uncopyright page exists to tell you that the writing and artwork in this ebook are believed to be in the United States public domain; that is, they are believed to be free of copyright restrictions in the United States. ",
+        "The United States public domain represents our collective cultural heritage, and items in it are free for anyone in the United States to do almost anything at all with, without having to get permission.",
+        "Copyright laws are different all over the world, and the source text or artwork in this ebook may still be copyrighted in other countries. ",
+        "If you’re not located in the United States, you must check your local laws before using this ebook. ",
+        "Standard Ebooks makes no representations regarding the copyright status of the source text or artwork in this ebook in any country other than the United States.",
+        "Non-authorship activities performed on items that are in the public domain⁠—so-called “sweat of the brow” work⁠—don’t create a new copyright. ",
+        "That means that nobody can claim a new copyright on an item that is in the public domain for, among other things, work like digitization, markup, or typography. ",
+        "Regardless, the contributors to this ebook release their contributions under the terms in the CC0 1.0 Universal Public Domain Dedication, thus dedicating to the worldwide public domain all of the work they’ve done on this ebook, including but not limited to metadata, the titlepage, imprint, colophon, this Uncopyright, and any changes or enhancements to, or markup on, the original text and artwork. ",
+        "This dedication doesn’t change the copyright status of the source text or artwork. ",
+        "We make this dedication in the interest of enriching our global cultural heritage, to promote free and libre culture around the world, and to give back to the unrestricted culture that has given all of us so much."
+      ]
+    }
+  ],
+  "modelName" : "ggml-tiny.en",
+  "osVersion" : "macOS 26.3",
+  "rebuiltSentences" : [
+    {
+      "chapterId" : "the-reigate-puzzle.xhtml",
+      "chapterName" : "The Reigate Puzzle",
+      "sentences" : [
+        {
+          "chapterSentence" : "Holmes took up the scrap of paper, a facsimile of which is here reproduced.",
+          "chapterSentenceId" : 130,
+          "duration" : 5.232,
+          "pace" : 0.374,
+          "transcriptionSentence" : " Homes took up the scrap of paper , a facsimile of which is here reproduced."
+        },
+        {
+          "chapterSentence" : "at quarter to twelve learn what maybe",
+          "chapterSentenceId" : 131,
+          "duration" : 2.496,
+          "pace" : 0.357,
+          "transcriptionSentence" : "[_MISSING_TIMESTAMP_IDENTIFIER_]"
+        },
+        {
+          "chapterSentence" : "“Presuming that it is an appointment,” continued the Inspector, “it is of course a conceivable theory that this William Kirwan⁠—though he had the reputation of being an honest man, may have been in league with the thief. ",
+          "chapterSentenceId" : 132,
+          "duration" : 15.212,
+          "pace" : 0.4,
+          "transcriptionSentence" : " Presuming that it is an appointment continued the inspector. It is , of course , a conceivable theory that this William Kerwin , though he had the reputation of being an honest man , may have been in lead with the thief."
+        }
+      ]
+    }
+  ],
+  "runtime" : 207.195207875,
+  "score" : 99.07,
+  "shortDurationSentences" : [
+
+  ],
+  "slowPaceSentences" : [
+    {
+      "chapterId" : "silver-blaze.xhtml",
+      "chapterName" : "Silver Blaze",
+      "sentences" : [
+        {
+          "chapterSentence" : "There was a box of vestas, two inches of tallow candle, an A.D.P. brier-root pipe, a pouch of sealskin with half an ounce of long-cut Cavendish, a silver watch with a gold chain, five sovereigns in gold, an aluminum pencil-case, a few papers, and an ivory-handled knife with a very delicate, inflexible blade marked Weiss & Co., London.",
+          "chapterSentenceId" : 242,
+          "duration" : 31.82,
+          "pace" : 0.558,
+          "transcriptionSentence" : " There was a box of vestas , two inches of tallocandel , an ADP Briar root pipe , a pouch of seal skin , with half an ounce of long cut cavendish , a silver watch with a gold chain , five sovereigns gold , an aluminium pencil case , a few papers , and an ivory-handled knife with a very delicate , inflexible blade marked \" wicing company \" London.",
+          "zscore" : 39.649
+        },
+        {
+          "chapterSentence" : "Mr. ",
+          "chapterSentenceId" : 505,
+          "duration" : 3.14,
+          "pace" : 3.14,
+          "transcriptionSentence" : " Number one , Mr.",
+          "zscore" : 15.986
+        }
+      ]
+    },
+    {
+      "chapterId" : "the-cardboard-box.xhtml",
+      "chapterName" : "The Cardboard Box",
+      "sentences" : [
+        {
+          "chapterSentence" : "When a moment later I saw your eyes wander away from the picture, I suspected that your mind had now turned to the Civil War, and when I observed that your lips set, your eyes sparkled, and your hands clenched I was positive that you were indeed thinking of the gallantry which was shown by both sides in that desperate struggle. ",
+          "chapterSentenceId" : 55,
+          "duration" : 23.59,
+          "pace" : 0.387,
+          "transcriptionSentence" : " When a moment later I saw your eyes wander away from the picture , I suspected that your mind had now turned to the Civil War. And when I observe that your lips set , your eyes sparkled , and your hands clenched , I was positive that you were indeed thinking of the gallantry , which was shown by both sides in that desperate struggle.",
+          "zscore" : 27.457
+        },
+        {
+          "chapterSentence" : "“The case,” said Sherlock Holmes as we chatted over our cigars that night in our rooms at Baker Street, “is one where, as in the investigations which you have chronicled under the names of ‘A Study in Scarlet’ and of ‘The Sign of Four,’ we have been compelled to reason backward from effects to causes. ",
+          "chapterSentenceId" : 299,
+          "duration" : 23.885,
+          "pace" : 0.434,
+          "transcriptionSentence" : "The case ,\" said Sherlock Holmes , as we chatted over our cigars that night , in our rooms at Baker Street , \" is one where , as in the investigations which you have chronicled under the names of , a study in scarlet , and of the sign of four , we have been compelled to reason backwards from effects to causes.",
+          "zscore" : 13.684
+        },
+        {
+          "chapterSentence" : "“In the first place, her sister’s name was Sarah, and her address had until recently been the same, so that it was quite obvious how the mistake had occurred and for whom the packet was meant. ",
+          "chapterSentenceId" : 337,
+          "duration" : 33.71,
+          "pace" : 0.936,
+          "transcriptionSentence" : " In the first place her sister's name was Sarah , and her address had until recently been the same , so that it was quite obvious how the mistake had occurred , and for whom the packet was meant.",
+          "zscore" : 22.59
+        }
+      ]
+    },
+    {
+      "chapterId" : "the-naval-treaty.xhtml",
+      "chapterName" : "The Naval Treaty",
+      "sentences" : [
+        {
+          "chapterSentence" : "He sank back into the state of intense and silent thought from which he had emerged; but it seemed to me, accustomed as I was to his every mood, that some new possibility had dawned suddenly upon him.",
+          "chapterSentenceId" : 465,
+          "duration" : 27.364,
+          "pace" : 0.72,
+          "transcriptionSentence" : " He sank back into the state of intense and silent thought from which he had emerged , but it seemed to me that custom as I was to his every mood that some new possibility had dawned suddenly upon him.",
+          "zscore" : 14.479
+        },
+        {
+          "chapterSentence" : "It was twenty past three when we reached our terminus, and after a hasty luncheon at the buffet we pushed on at once to Scotland Yard. ",
+          "chapterSentenceId" : 466,
+          "duration" : 42.88,
+          "pace" : 1.649,
+          "transcriptionSentence" : " It was twenty-past three when we reached our terminus , and after a hasty luncheon at the buffet we pushed on it once to scot and yard.",
+          "zscore" : 35.182
+        }
+      ]
+    },
+    {
+      "chapterId" : "the-final-problem.xhtml",
+      "chapterName" : "The Final Problem",
+      "sentences" : [
+        {
+          "chapterSentence" : "‘On the 23rd you incommoded me; by the middle of February I was seriously inconvenienced by you; at the end of March I was absolutely hampered in my plans; and now, at the close of April, I find myself placed in such a position through your continual persecution that I am in positive danger of losing my liberty. ",
+          "chapterSentenceId" : 125,
+          "duration" : 26.16,
+          "pace" : 0.451,
+          "transcriptionSentence" : " twenty-third you encomoted me. By the middle of February I was seriously inconvenienced by you. At the end of March I was absolutely hampered in my plans , and now , at the close of April , I find myself placed in such a position through your continual persecution that I am in positive danger of losing my liberty.",
+          "zscore" : 29.862
+        }
+      ]
+    }
+  ],
+  "stageRunTimes" : {
+    "align" : 38.115,
+    "alignWords" : 3.395,
+    "audio" : 0.006,
+    "epub" : 1.585,
+    "export" : 6.502,
+    "model" : 3.835,
+    "transcribe" : 135.662,
+    "xml" : 16.165
+  },
+  "toolTitle" : "storyalign v1.2-beta3-dev",
+  "transcriptionStats" : {
+    "averagePace" : 0.387,
+    "avgSecsPerVoiceLen" : 0.091,
+    "endGaps" : 2688,
+    "fastPaceThreshold" : 0.15,
+    "fastPaced" : 1,
+    "medianPace" : 0.366,
+    "repaired" : 0,
+    "segmentsCount" : 7337,
+    "startGaps" : 989
+  }
+}
