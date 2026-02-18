@@ -57,6 +57,7 @@ private let logCallback:ggml_log_callback = { (log_level:ggml_log_level, text:Un
     
     let str = String(cString:text)
 
+
     let logLevel:LogLevel =  {
         switch log_level {
             case GGML_LOG_LEVEL_NONE:
@@ -66,6 +67,9 @@ private let logCallback:ggml_log_callback = { (log_level:ggml_log_level, text:Un
             case GGML_LOG_LEVEL_INFO:
                 return .info
             case GGML_LOG_LEVEL_WARN:
+                if str.starts(with:"ggml_metal_device_init: tensor API disabled for pre-M5") {
+                    return .info
+                }
                 return .warn
             case GGML_LOG_LEVEL_ERROR:
                 return .error
