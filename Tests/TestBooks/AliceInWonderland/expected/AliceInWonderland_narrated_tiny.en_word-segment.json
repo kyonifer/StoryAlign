@@ -1,4 +1,20 @@
 {
+  "Runtime" : 110.87,
+  "Score" : 169.07,
+  "alignmentConfig" : {
+    "audioLoaderType" : "avfoundation",
+    "concurrency" : 0,
+    "contributors" : [
+      "storyalign v1.2-beta3-dev"
+    ],
+    "granularity" : "word",
+    "granularityExpansion" : {
+      "scope" : {
+        "_0" : "segment"
+      }
+    },
+    "reportType" : "json"
+  },
   "alignmentStats" : {
     "chapterSentenceCount" : 1687,
     "exactMatches" : 0,
@@ -9,26 +25,64 @@
     "missedChapters" : 0,
     "nearMatchs" : 0,
     "recoverable" : 0,
-    "skipped" : 50,
+    "skipped" : 51,
     "smilSpans" : 26530,
     "trimmedLeadingMatches" : 0,
     "wordCount" : 26530
   },
-  "audioPath" : "file:.\/Tests\/TestBooks\/AliceInWonderland\/AliceInWonderland.m4b",
-  "beamSize" : 7,
-  "epubPath" : "file:.\/Tests\/TestBooks\/AliceInWonderland\/AliceInWonderland.epub",
+  "audioBookDuration" : 10037.66,
+  "audioURLs" : [
+    "file:.\/Tests\/TestBooks\/AliceInWonderland\/AliceInWonderland.m4b"
+  ],
+  "epubURL" : "file:.\/Tests\/TestBooks\/AliceInWonderland\/AliceInWonderland.epub",
   "fastPaceSentences" : [
+    {
+      "chapterId" : "chapter-1.xhtml",
+      "chapterName" : "I: Down the Rabbit-Hole",
+      "sentences" : [
+        {
+          "chapterSentence" : "There was not ",
+          "chapterSentenceId" : 96,
+          "duration" : 0.31,
+          "pace" : 0.103,
+          "transcriptionSentence" : " There was not",
+          "zscore" : -2.375
+        }
+      ]
+    },
     {
       "chapterId" : "chapter-2.xhtml",
       "chapterName" : "II: The Pool of Tears",
       "sentences" : [
         {
-          "chapterSentence" : "she ",
-          "chapterSentenceId" : 69,
-          "duration" : 0.04,
-          "pace" : 0.04,
-          "transcriptionSentence" : " she",
-          "zscore" : -2.093
+          "chapterSentence" : "I’ll ",
+          "chapterSentenceId" : 80,
+          "duration" : 0.12,
+          "pace" : 0.12,
+          "transcriptionSentence" : " I'll",
+          "zscore" : -1.949
+        },
+        {
+          "chapterSentence" : "she was up to ",
+          "chapterSentenceId" : 125,
+          "duration" : 0.6,
+          "pace" : 0.15,
+          "transcriptionSentence" : " She was up to",
+          "zscore" : -1.656
+        }
+      ]
+    },
+    {
+      "chapterId" : "chapter-3.xhtml",
+      "chapterName" : "III: A Caucus-Race and a Long Tale",
+      "sentences" : [
+        {
+          "chapterSentence" : "It’s ",
+          "chapterSentenceId" : 179,
+          "duration" : 0.08,
+          "pace" : 0.08,
+          "transcriptionSentence" : " It's",
+          "zscore" : -2.123
         }
       ]
     },
@@ -37,20 +91,12 @@
       "chapterName" : "IV: The Rabbit Sends in a Little Bill",
       "sentences" : [
         {
-          "chapterSentence" : "they’ll ",
-          "chapterSentenceId" : 154,
-          "duration" : 0.13,
-          "pace" : 0.13,
-          "transcriptionSentence" : " they'll",
-          "zscore" : -1.966
-        },
-        {
-          "chapterSentence" : "The ",
-          "chapterSentenceId" : 217,
-          "duration" : 0.04,
-          "pace" : 0.04,
-          "transcriptionSentence" : " The",
-          "zscore" : -2.093
+          "chapterSentence" : "What happened ",
+          "chapterSentenceId" : 181,
+          "duration" : 0.265,
+          "pace" : 0.132,
+          "transcriptionSentence" : " What happened",
+          "zscore" : -2.487
         }
       ]
     },
@@ -59,42 +105,28 @@
       "chapterName" : "V: Advice from a Caterpillar",
       "sentences" : [
         {
-          "chapterSentence" : "She had just ",
-          "chapterSentenceId" : 151,
-          "duration" : 0.43,
-          "pace" : 0.143,
-          "transcriptionSentence" : " She had just",
-          "zscore" : -1.972
-        },
-        {
-          "chapterSentence" : "There’s no ",
-          "chapterSentenceId" : 168,
-          "duration" : 0.3,
-          "pace" : 0.15,
-          "transcriptionSentence" : " there's no",
-          "zscore" : -1.742
-        }
-      ]
-    },
-    {
-      "chapterId" : "chapter-6.xhtml",
-      "chapterName" : "VI: Pig and Pepper",
-      "sentences" : [
-        {
-          "chapterSentence" : "As soon as she had made out the proper ",
-          "chapterSentenceId" : 149,
-          "duration" : 1.325,
-          "pace" : 0.147,
-          "transcriptionSentence" : " As soon as she had made out the proper",
-          "zscore" : -2.395
+          "chapterSentence" : "“And now which ",
+          "chapterSentenceId" : 127,
+          "duration" : 0.2,
+          "pace" : 0.067,
+          "transcriptionSentence" : " And now which",
+          "zscore" : -2.681
         },
         {
           "chapterSentence" : "said ",
-          "chapterSentenceId" : 240,
-          "duration" : 0.08,
-          "pace" : 0.08,
+          "chapterSentenceId" : 180,
+          "duration" : 0.12,
+          "pace" : 0.12,
           "transcriptionSentence" : " said",
-          "zscore" : -1.971
+          "zscore" : -1.949
+        },
+        {
+          "chapterSentence" : "know.”",
+          "chapterSentenceId" : 201,
+          "duration" : 0.1,
+          "pace" : 0.1,
+          "transcriptionSentence" : " \"",
+          "zscore" : -2.109
         }
       ]
     },
@@ -104,11 +136,27 @@
       "sentences" : [
         {
           "chapterSentence" : "answers.”",
-          "chapterSentenceId" : 105,
+          "chapterSentenceId" : 103,
           "duration" : 0.14,
           "pace" : 0.14,
           "transcriptionSentence" : " \"",
-          "zscore" : -1.98
+          "zscore" : -2.133
+        },
+        {
+          "chapterSentence" : "And they pinched ",
+          "chapterSentenceId" : 179,
+          "duration" : 0.41,
+          "pace" : 0.137,
+          "transcriptionSentence" : " and they pinched",
+          "zscore" : -2.306
+        },
+        {
+          "chapterSentence" : "The Dormouse ",
+          "chapterSentenceId" : 256,
+          "duration" : 0.21,
+          "pace" : 0.105,
+          "transcriptionSentence" : " The door",
+          "zscore" : -2.583
         }
       ]
     },
@@ -117,20 +165,28 @@
       "chapterName" : "VIII: The Queen’s Croquet-Ground",
       "sentences" : [
         {
-          "chapterSentence" : "“And ",
-          "chapterSentenceId" : 69,
-          "duration" : 0.11,
-          "pace" : 0.11,
-          "transcriptionSentence" : " And",
-          "zscore" : -1.849
-        },
-        {
-          "chapterSentence" : "You ",
-          "chapterSentenceId" : 151,
+          "chapterSentence" : "about ",
+          "chapterSentenceId" : 169,
           "duration" : 0.04,
           "pace" : 0.04,
-          "transcriptionSentence" : " You",
-          "zscore" : -2.093
+          "transcriptionSentence" : " about",
+          "zscore" : -2.327
+        },
+        {
+          "chapterSentence" : "coming!”",
+          "chapterSentenceId" : 199,
+          "duration" : 0.1,
+          "pace" : 0.1,
+          "transcriptionSentence" : " \"",
+          "zscore" : -2.2
+        },
+        {
+          "chapterSentence" : "The Queen’s argument ",
+          "chapterSentenceId" : 259,
+          "duration" : 0.395,
+          "pace" : 0.132,
+          "transcriptionSentence" : " The queen's argument",
+          "zscore" : -2.491
         }
       ]
     },
@@ -139,20 +195,28 @@
       "chapterName" : "IX: The Mock Turtle’s Story",
       "sentences" : [
         {
-          "chapterSentence" : "“Only ",
-          "chapterSentenceId" : 50,
-          "duration" : 0.09,
-          "pace" : 0.09,
-          "transcriptionSentence" : " Only",
-          "zscore" : -1.991
+          "chapterSentence" : "the ",
+          "chapterSentenceId" : 90,
+          "duration" : 0.045,
+          "pace" : 0.045,
+          "transcriptionSentence" : " the",
+          "zscore" : -2.227
         },
         {
-          "chapterSentence" : "“I only ",
-          "chapterSentenceId" : 223,
-          "duration" : 0.3,
-          "pace" : 0.15,
-          "transcriptionSentence" : "“I only",
-          "zscore" : -1.534
+          "chapterSentence" : "“Why did you call ",
+          "chapterSentenceId" : 170,
+          "duration" : 0.33,
+          "pace" : 0.082,
+          "transcriptionSentence" : "“Why did you call",
+          "zscore" : -2.507
+        },
+        {
+          "chapterSentence" : "added the ",
+          "chapterSentenceId" : 187,
+          "duration" : 0.27,
+          "pace" : 0.135,
+          "transcriptionSentence" : " added the",
+          "zscore" : -1.883
         }
       ]
     },
@@ -161,20 +225,26 @@
       "chapterName" : "X: The Lobster Quadrille",
       "sentences" : [
         {
-          "chapterSentence" : "“The lobsters!” ",
-          "chapterSentenceId" : 29,
-          "duration" : 0.25,
-          "pace" : 0.125,
-          "transcriptionSentence" : "“The lobsters!” ",
-          "zscore" : -2.597
-        },
+          "chapterSentence" : "So ",
+          "chapterSentenceId" : 105,
+          "duration" : 0.14,
+          "pace" : 0.14,
+          "transcriptionSentence" : " so",
+          "zscore" : -1.454
+        }
+      ]
+    },
+    {
+      "chapterId" : "chapter-11.xhtml",
+      "chapterName" : "XI: Who Stole the Tarts?",
+      "sentences" : [
         {
-          "chapterSentence" : "the ",
-          "chapterSentenceId" : 213,
-          "duration" : 0.04,
-          "pace" : 0.04,
-          "transcriptionSentence" : " the",
-          "zscore" : -2.093
+          "chapterSentence" : "And ",
+          "chapterSentenceId" : 193,
+          "duration" : 0.02,
+          "pace" : 0.02,
+          "transcriptionSentence" : " And",
+          "zscore" : -2.363
         }
       ]
     },
@@ -183,28 +253,12 @@
       "chapterName" : "XII: Alice’s Evidence",
       "sentences" : [
         {
-          "chapterSentence" : "asked ",
-          "chapterSentenceId" : 77,
-          "duration" : 0.1,
-          "pace" : 0.1,
-          "transcriptionSentence" : " asked",
-          "zscore" : -1.957
-        },
-        {
-          "chapterSentence" : "And yet ",
-          "chapterSentenceId" : 131,
-          "duration" : 0.29,
-          "pace" : 0.145,
-          "transcriptionSentence" : " And yet",
-          "zscore" : -1.559
-        },
-        {
-          "chapterSentence" : "know⁠—”",
-          "chapterSentenceId" : 144,
-          "duration" : 0,
-          "pace" : 0,
-          "transcriptionSentence" : " But",
-          "zscore" : -2.296
+          "chapterSentence" : "he said ",
+          "chapterSentenceId" : 154,
+          "duration" : 0.24,
+          "pace" : 0.12,
+          "transcriptionSentence" : " he said",
+          "zscore" : -1.818
         }
       ]
     }
@@ -215,7 +269,6 @@
   "missingChapterSentences" : [
 
   ],
-  "modelName" : "ggml-tiny.en",
   "osVersion" : "macOS 26.3",
   "rebuiltSentences" : [
     {
@@ -225,80 +278,29 @@
         {
           "chapterSentence" : "“How could he turn them out with his nose, you know?”",
           "chapterSentenceId" : 130,
-          "duration" : 2.206,
-          "pace" : 0.201,
+          "duration" : 2.499,
+          "pace" : 0.227,
           "transcriptionSentence" : " How could he turn them out with his nose , you know ?"
         },
         {
           "chapterSentence" : "“It’s the first position in dancing,” Alice said; but was dreadfully puzzled by the whole thing, and longed to change the subject.",
           "chapterSentenceId" : 131,
-          "duration" : 5.416,
-          "pace" : 0.246,
+          "duration" : 6.137,
+          "pace" : 0.279,
           "transcriptionSentence" : "[_MISSING_TIMESTAMP_IDENTIFIER_]"
         },
         {
           "chapterSentence" : "“Go on with the next verse,” the Gryphon repeated impatiently: “it begins ‘I passed by his garden.’ ”",
           "chapterSentenceId" : 132,
-          "duration" : 4.218,
-          "pace" : 0.248,
-          "transcriptionSentence" : " Go on with the next verse , the Griffin repeated in it begins I passed by his garden. Alice"
+          "duration" : 4.779,
+          "pace" : 0.281,
+          "transcriptionSentence" : " Go on with the next verse , the Gryffind repeated impatiently. It begins , I pass by his garden. Alice"
         }
       ]
     }
   ],
-  "runtime" : 84.093957792,
-  "score" : 170.28,
   "shortDurationSentences" : [
-    {
-      "chapterId" : "chapter-7.xhtml",
-      "chapterName" : "VII: A Mad Tea-Party",
-      "sentences" : [
-        {
-          "chapterSentence" : "sh!” ",
-          "chapterSentenceId" : 217,
-          "duration" : 0.19,
-          "pace" : 0.19,
-          "transcriptionSentence" : ",",
-          "zscore" : -1.509
-        }
-      ]
-    },
-    {
-      "chapterId" : "chapter-9.xhtml",
-      "chapterName" : "IX: The Mock Turtle’s Story",
-      "sentences" : [
-        {
-          "chapterSentence" : "Alice ",
-          "chapterSentenceId" : 39,
-          "duration" : 0.2,
-          "pace" : 0.2,
-          "transcriptionSentence" : "Alice ",
-          "zscore" : -1.504
-        },
-        {
-          "chapterSentence" : "The ",
-          "chapterSentenceId" : 200,
-          "duration" : 0.186,
-          "pace" : 0.186,
-          "transcriptionSentence" : " The",
-          "zscore" : -1.511
-        }
-      ]
-    },
-    {
-      "chapterId" : "chapter-12.xhtml",
-      "chapterName" : "XII: Alice’s Evidence",
-      "sentences" : [
-        {
-          "chapterSentence" : "“Sentence ",
-          "chapterSentenceId" : 168,
-          "duration" : 0.198,
-          "pace" : 0.198,
-          "transcriptionSentence" : "sentence",
-          "zscore" : -1.505
-        }
-      ]
-    }
+
   ],
   "slowPaceSentences" : [
     {
@@ -307,35 +309,37 @@
       "sentences" : [
         {
           "chapterSentence" : "and the happy summer days.",
-          "chapterSentenceId" : 233,
-          "duration" : 16.38,
-          "pace" : 3.276,
+          "chapterSentenceId" : 230,
+          "duration" : 17.08,
+          "pace" : 3.416,
           "transcriptionSentence" : " and the happy summer days.",
-          "zscore" : 28.339
+          "zscore" : 28.523
         }
       ]
     }
   ],
   "stageRunTimes" : {
-    "align" : 30.166,
-    "alignWords" : 1.342,
-    "audio" : 0.666,
-    "epub" : 0.655,
-    "export" : 4.658,
-    "model" : 0.164,
-    "transcribe" : 40.324,
-    "xml" : 5.13
+    "align" : 34.583,
+    "alignWords" : 1.484,
+    "audio" : 0.725,
+    "epub" : 0.791,
+    "export" : 5.574,
+    "model" : 0.18,
+    "transcribe" : 60.742,
+    "xml" : 5.607
   },
   "toolTitle" : "storyalign v1.2-beta3-dev",
+  "transcriberConfig" : "{ modelFile:ggml-tiny.en, beamSize:7, dtw:false}",
+  "transcriberIdentifier" : "whisper",
   "transcriptionStats" : {
     "averagePace" : 0.362,
     "avgSecsPerVoiceLen" : 0.085,
-    "endGaps" : 783,
+    "endGaps" : 764,
     "fastPaceThreshold" : 0.15,
     "fastPaced" : 0,
-    "medianPace" : 0.346,
+    "medianPace" : 0.345,
     "repaired" : 0,
-    "segmentsCount" : 1970,
-    "startGaps" : 396
+    "segmentsCount" : 2013,
+    "startGaps" : 407
   }
 }

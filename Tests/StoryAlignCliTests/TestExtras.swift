@@ -25,8 +25,8 @@ extension TestExtras {
     func testEmbassytown() async throws {
         try await runTest(for: "Embassytown")
     }
-    func testLionsOfAlRassan() async throws {
-        try await runTest(for: "The_Lions_of_Al-Rassan")
+    func testGideonTheNinth() async throws {
+        try await runTest(for: "Gideon_the_Ninth")
     }
     func testThiefOfNight() async throws {
         try await runTest(for: "Thief_of_Night")

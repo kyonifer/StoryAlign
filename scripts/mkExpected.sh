@@ -42,7 +42,6 @@ BOOK="$1"
 doRunForConfig() {
     config="$1"
 
-    MODELNAME=$(jq -r '.modelName' <<< "$config")
     GRANULARITY=$(jq -r '.granularity' <<< "$config")
     GRANULARITY_CFG=$(jq -r '.granularity // "sentence"' <<< "$config")
     if [ "${GRANULARITY_CFG}" = "" ] || [ "${GRANULARITY_CFG}" = "sentence" ] ; then
@@ -54,15 +53,6 @@ doRunForConfig() {
     START_CHAPTER=$(jq -r '.startChapter // empty' <<< "$config")
     END_CHAPTER=$(jq -r '.endChapter // empty' <<< "$config")
     #HIGHLIGHT=$(jq -r '.highlight' <<< "$config")
-
-
-    MODEL=$(echo "$MODELNAME" | sed 's/\.bin$//' | sed 's/ggml-//g')
-    NARRATED="${BOOK}_narrated_${MODEL}"
-    if [ "${GRANULARITY}" = "" ] || [ "${GRANULARITY}" = "sentence" ] ; then 
-        GRANULARITY="sentence"
-    else 
-        NARRATED="${NARRATED}_${GRANULARITY//:/-}"
-    fi
 
     package_root=$(pwd)
     while [ ! -f "$package_root/Package.swift" ] && [ "$package_root" != "/" ]; do
@@ -79,6 +69,30 @@ doRunForConfig() {
     if [ -n "${END_CHAPTER}" ]; then
         args+=(--end-chapter="${END_CHAPTER}")
     fi
+
+
+
+    transcriberType=$(jq -r '.transcriberType' <<< "$config")
+    if [ "${transcriberType}" = "speechanalyzer" ] ; then
+        NARRATED="${BOOK}_narrated_speechanalyzer"
+        # SpeechAnalyzer is only deterministic in single-threaded mode, it seems
+        args+=(--transcriber=speechanalyzer --concurrency=1)
+    else 
+        transcriberType="whisper"
+        MODELNAME=$(jq -r '.modelName' <<< "$config")
+        MODEL=$(echo "$MODELNAME" | sed 's/\.bin$//' | sed 's/ggml-//g')
+        NARRATED="${BOOK}_narrated_${MODEL}"
+        args+=(--whisper-model="${HOME}/.storyalign/${MODELNAME}")
+        args+=(--transcriber=whisper)
+    fi
+
+    if [ "${GRANULARITY}" = "" ] || [ "${GRANULARITY}" = "sentence" ] ; then 
+        GRANULARITY="sentence"
+    else 
+        NARRATED="${NARRATED}_${GRANULARITY//:/-}"
+    fi
+
+
     #if [ -n "${HIGHLIGHT}" ]; then
     #    args+=(--highlight="${HIGHLIGHT}")
     #    NARRATED="${NARRATED}_${HIGHLIGHT}"
@@ -95,7 +109,11 @@ doRunForConfig() {
 
     checksum=`${EPUBSTRIP} ${NARRATED}.epub`
 
-    prev_checksum="$(jq -r --arg model "${MODELNAME}" --arg gran "${GRANULARITY_CFG}" '.testConfigs[]? | select(.modelName == $model and ((.granularity // "sentence") == $gran)) | .expectedSha256 // empty' "testInfo.json" | head -n1)"
+    if [ "${transcriberType}" = "speechanalyzer" ] ; then
+        prev_checksum="$(jq -r --arg transcriberType "${transcriberType}" --arg gran "${GRANULARITY_CFG}" '.testConfigs[]? | select(.transcriberType == $transcriberType and ((.granularity // "sentence") == $gran)) | .expectedSha256 // empty' "testInfo.json" | head -n1)"
+    else
+        prev_checksum="$(jq -r --arg model "${MODELNAME}" --arg gran "${GRANULARITY_CFG}" '.testConfigs[]? | select(.modelName == $model and ((.granularity // "sentence") == $gran)) | .expectedSha256 // empty' "testInfo.json" | head -n1)"
+    fi
 
     expected_stripped="expected/${NARRATED}.epub.stripped" 
     prev_checksum2=$checksum
@@ -106,7 +124,7 @@ doRunForConfig() {
     if [ "$force" -eq 0 ] && [ -n "${prev_checksum}" ] && [ "${prev_checksum}" != "null" ] && [ "${checksum}" = "${prev_checksum}" ]; then
         if [ "${checksum}" = "${prev_checksum2}" ]; then
             if [ -f "expected/${NARRATED}.epub.stripped" ] &&  [ -f "expected/${NARRATED}.json" ]; then 
-                echo "No change for ${MODEL} (${GRANULARITY})"  
+                echo "No change for ${NARRATED}"
                 rm -f "${NARRATED}.epub" "${NARRATED}.epub.stripped"
                 for f in "${NARRATED}"-*.json; do
                     rm -f "${f}"
@@ -126,9 +144,15 @@ doRunForConfig() {
     test_info="testInfo.json"
     tmp="${test_info}.tmp"
 
-    jq --arg model "${MODELNAME}" --arg gran "${GRANULARITY_CFG}" --arg checksum "${checksum}" '
+    if [ "${transcriberType}" = "speechanalyzer" ] ; then
+        jq --arg transcriberType "${transcriberType}" --arg gran "${GRANULARITY_CFG}" --arg checksum "${checksum}" '
+                  .testConfigs |= (map(if .transcriberType == $transcriberType and ((.granularity // "sentence") == $gran) then .expectedSha256 = $checksum else . end))
+        ' "$test_info" > "$tmp"
+    else 
+        jq --arg model "${MODELNAME}" --arg gran "${GRANULARITY_CFG}" --arg checksum "${checksum}" '
                   .testConfigs |= (map(if .modelName == $model and ((.granularity // "sentence") == $gran) then .expectedSha256 = $checksum else . end))
-    ' "$test_info" > "$tmp"
+        ' "$test_info" > "$tmp"
+    fi
 
     mv "$tmp" "$test_info"
     echo "${checksum}"

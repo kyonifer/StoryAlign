@@ -2,8 +2,8 @@
 set -e
 #set -x
 
-DIFFTOOL="jbdiff.sh"
-#DIFFTOOL="bcomp"
+#DIFFTOOL="jbdiff.sh"
+DIFFTOOL="bcomp"
 
 EPUB1="$1"
 EPUB2="$2"

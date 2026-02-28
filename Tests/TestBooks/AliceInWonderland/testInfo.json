@@ -6,12 +6,12 @@
     {
       "modelName": "ggml-tiny.en.bin",
       "granularity": "word:segment",
-      "expectedSha256": "b2fb5d65b9c2a0895214f3dd41c3689078577f39690fd4563e49ae1671f9e2a4"
+      "expectedSha256": "b18e5f760c53ac013f576dad4f24e56fe11b1deda55e62b1f62199179def1d49"
     },
     {
       "modelName": "ggml-tiny.en.bin",
       "granularity": "phrase:sentence",
-      "expectedSha256": "4440d4dd74f99f32a6d089a7aca02f4bdbd20815d42d16693e9812acf3e372ea"
+      "expectedSha256": "3329edabdac03cc679b6e5131bf5dc260315b578e7aaf46bc5a43c5bb49a4943"
     }
   ]
 }

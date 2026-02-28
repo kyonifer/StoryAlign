@@ -1,34 +1,61 @@
 {
+  "Runtime" : 510.229,
+  "Score" : 99.43,
+  "alignmentConfig" : {
+    "audioLoaderType" : "avfoundation",
+    "concurrency" : 0,
+    "contributors" : [
+      "storyalign v1.2-beta3-dev"
+    ],
+    "granularity" : "sentence",
+    "reportType" : "json"
+  },
   "alignmentStats" : {
     "chapterSentenceCount" : 19780,
-    "exactMatches" : 46,
-    "interpolated" : 10,
-    "matchesIgnoringAllPunctuation" : 2679,
-    "matchesIgnoringEndsPunctuation" : 1896,
+    "exactMatches" : 44,
+    "interpolated" : 15,
+    "matchesIgnoringAllPunctuation" : 2638,
+    "matchesIgnoringEndsPunctuation" : 1848,
     "missedChapterSentences" : 0,
     "missedChapters" : 0,
-    "nearMatchs" : 10161,
-    "recoverable" : 329,
-    "skipped" : 329,
+    "nearMatchs" : 10160,
+    "recoverable" : 347,
+    "skipped" : 356,
     "smilSpans" : 19780,
-    "trimmedLeadingMatches" : 4659,
+    "trimmedLeadingMatches" : 4728,
     "wordCount" : 236988
   },
-  "audioPath" : "file:.\/Tests\/TestBooks\/DragonsteelPrime\/DragonsteelPrime.m4b",
-  "beamSize" : 7,
-  "epubPath" : "file:.\/Tests\/TestBooks\/DragonsteelPrime\/DragonsteelPrime.epub",
+  "audioBookDuration" : 97408.13,
+  "audioURLs" : [
+    "file:.\/Tests\/TestBooks\/DragonsteelPrime\/DragonsteelPrime.m4b"
+  ],
+  "epubURL" : "file:.\/Tests\/TestBooks\/DragonsteelPrime\/DragonsteelPrime.epub",
   "fastPaceSentences" : [
     {
-      "chapterId" : "ch02.xhtml",
-      "chapterName" : "Chapter 2",
+      "chapterId" : "ch03.xhtml",
+      "chapterName" : "Chapter 3",
       "sentences" : [
         {
-          "chapterSentence" : "Master asked indignantly. ",
-          "chapterSentenceId" : 363,
-          "duration" : 0.19,
-          "pace" : 0.063,
-          "transcriptionSentence" : " Master asked indignantly ,",
-          "zscore" : -3.844
+          "chapterSentence" : "Jerick demanded.",
+          "chapterSentenceId" : 88,
+          "duration" : 0.013,
+          "pace" : 0.007,
+          "transcriptionSentence" : " Jerrick demanded.",
+          "zscore" : -3.67
+        }
+      ]
+    },
+    {
+      "chapterId" : "ch04.xhtml",
+      "chapterName" : "Chapter 4",
+      "sentences" : [
+        {
+          "chapterSentence" : "“Why do you think I had Rodis go back for the horse?”",
+          "chapterSentenceId" : 426,
+          "duration" : 0.001,
+          "pace" : 0,
+          "transcriptionSentence" : " Why do you think I had rotus go back for the horse ? \"",
+          "zscore" : -5.236
         }
       ]
     },
@@ -42,49 +69,21 @@
           "duration" : 0.187,
           "pace" : 0.094,
           "transcriptionSentence" : " \"",
-          "zscore" : -3.037
+          "zscore" : -3.114
         }
       ]
     },
     {
-      "chapterId" : "ch13.xhtml",
-      "chapterName" : "Chapter 13",
+      "chapterId" : "ch33.xhtml",
+      "chapterName" : "Chapter 33",
       "sentences" : [
         {
-          "chapterSentence" : "“Come, Ryalla, we should go prepare.”",
-          "chapterSentenceId" : 150,
-          "duration" : 0.534,
-          "pace" : 0.089,
-          "transcriptionSentence" : "Come , Riala. We should go prepare.\"",
-          "zscore" : -3.908
-        }
-      ]
-    },
-    {
-      "chapterId" : "ch17.xhtml",
-      "chapterName" : "Chapter 17",
-      "sentences" : [
-        {
-          "chapterSentence" : "Jerick nodded. ",
-          "chapterSentenceId" : 239,
-          "duration" : 0.13,
-          "pace" : 0.065,
+          "chapterSentence" : "“Right?”",
+          "chapterSentenceId" : 142,
+          "duration" : 0.141,
+          "pace" : 0.141,
           "transcriptionSentence" : " \"",
-          "zscore" : -3.292
-        }
-      ]
-    },
-    {
-      "chapterId" : "ch26.xhtml",
-      "chapterName" : "Chapter 26",
-      "sentences" : [
-        {
-          "chapterSentence" : "“You were wonderful. ",
-          "chapterSentenceId" : 93,
-          "duration" : 0.06,
-          "pace" : 0.02,
-          "transcriptionSentence" : " You were wonderful ,",
-          "zscore" : -3.506
+          "zscore" : -2.414
         }
       ]
     }
@@ -95,9 +94,63 @@
   "missingChapterSentences" : [
 
   ],
-  "modelName" : "ggml-tiny.en",
   "osVersion" : "macOS 26.3",
   "rebuiltSentences" : [
+    {
+      "chapterId" : "ch30.xhtml",
+      "chapterName" : "Chapter 30",
+      "sentences" : [
+        {
+          "chapterSentence" : "“They’ve already set in, surrounding the well. ",
+          "chapterSentenceId" : 156,
+          "duration" : 3.03,
+          "pace" : 0.433,
+          "transcriptionSentence" : "they've already set in , surrounding He felt"
+        },
+        {
+          "chapterSentence" : "Lords, they’re raising their bows!”",
+          "chapterSentenceId" : 157,
+          "duration" : 2.395,
+          "pace" : 0.479,
+          "transcriptionSentence" : "[_MISSING_TIMESTAMP_IDENTIFIER_]"
+        },
+        {
+          "chapterSentence" : "“Run!” ",
+          "chapterSentenceId" : 158,
+          "duration" : 0.564,
+          "pace" : 0.564,
+          "transcriptionSentence" : "[_MISSING_TIMESTAMP_IDENTIFIER_]"
+        },
+        {
+          "chapterSentence" : "Gaz’s voice shouted to the bridge crews.",
+          "chapterSentenceId" : 159,
+          "duration" : 2.536,
+          "pace" : 0.362,
+          "transcriptionSentence" : "[_MISSING_TIMESTAMP_IDENTIFIER_]"
+        },
+        {
+          "chapterSentence" : "Jerick felt the men around him break into a jog. ",
+          "chapterSentenceId" : 160,
+          "duration" : 2.892,
+          "pace" : 0.289,
+          "transcriptionSentence" : "[_MISSING_TIMESTAMP_IDENTIFIER_]"
+        },
+        {
+          "chapterSentence" : "He was situated near the middle of the bridge this time, on the same side as Tenne. ",
+          "chapterSentenceId" : 161,
+          "duration" : 4.935,
+          "pace" : 0.29,
+          "transcriptionSentence" : "[_MISSING_TIMESTAMP_IDENTIFIER_]"
+        },
+        {
+          "chapterSentence" : "He felt himself grow sick as they moved, hearing men begin to scream from the bridge crews on either side of him. ",
+          "chapterSentenceId" : 162,
+          "duration" : 6.698,
+          "pace" : 0.304,
+          "transcriptionSentence" : " himself gross sick as they moved , hearing men begin to scream from the bridge crews on either side of him."
+        }
+      ]
+    },
     {
       "chapterId" : "ch37.xhtml",
       "chapterName" : "Chapter 37",
@@ -130,57 +183,91 @@
       "chapterName" : "Chapter 53",
       "sentences" : [
         {
+          "chapterSentence" : "It had been hanging around Rodis’s neck all this time.",
+          "chapterSentenceId" : 189,
+          "duration" : 4.518,
+          "pace" : 0.452,
+          "transcriptionSentence" : " It had been hanging around Rhoda's neck all this time.\""
+        },
+        {
+          "chapterSentence" : "Topaz slowly read the letters to himself, then cursed in shock when he read what they said, finally understanding why Frost thought the name so important.",
+          "chapterSentenceId" : 190,
+          "duration" : 12.783,
+          "pace" : 0.492,
+          "transcriptionSentence" : "[_MISSING_TIMESTAMP_IDENTIFIER_]"
+        },
+        {
+          "chapterSentence" : "Aronack! ",
+          "chapterSentenceId" : 191,
+          "duration" : 0.962,
+          "pace" : 0.962,
+          "transcriptionSentence" : "[_MISSING_TIMESTAMP_IDENTIFIER_]"
+        },
+        {
+          "chapterSentence" : "By the Lords, I have to tell Bat’Ch—",
+          "chapterSentenceId" : 192,
+          "duration" : 2.885,
+          "pace" : 0.361,
+          "transcriptionSentence" : "[_MISSING_TIMESTAMP_IDENTIFIER_]"
+        },
+        {
+          "chapterSentence" : "The axe fell with a thunk.",
+          "chapterSentenceId" : 193,
+          "duration" : 2.212,
+          "pace" : 0.369,
+          "transcriptionSentence" : "[_MISSING_TIMESTAMP_IDENTIFIER_]"
+        },
+        {
+          "chapterSentence" : "Ryalla screamed as Topaz’s head tumbled free, his neck spraying blood. ",
+          "chapterSentenceId" : 194,
+          "duration" : 6.055,
+          "pace" : 0.55,
+          "transcriptionSentence" : " Rialis screamed as Topaz's head tumbled free. His neck sprang blood."
+        },
+        {
           "chapterSentence" : "The Sho Del hadn’t killed his father. ",
           "chapterSentenceId" : 402,
-          "duration" : 4.453,
-          "pace" : 0.636,
+          "duration" : 4.436,
+          "pace" : 0.634,
           "transcriptionSentence" : " The showdown hadn't killed his father."
         },
         {
           "chapterSentence" : "Jerick had.",
           "chapterSentenceId" : 403,
-          "duration" : 1.617,
-          "pace" : 0.808,
+          "duration" : 1.612,
+          "pace" : 0.806,
           "transcriptionSentence" : "[_MISSING_TIMESTAMP_IDENTIFIER_]"
         },
         {
           "chapterSentence" : "“I killed him, Frost,” Jerick mumbled. ",
           "chapterSentenceId" : 404,
-          "duration" : 4.99,
-          "pace" : 0.832,
+          "duration" : 4.972,
+          "pace" : 0.829,
           "transcriptionSentence" : " I killed him frost , Jerrick mumbled."
         }
       ]
     }
   ],
-  "runtime" : 513.887072417,
-  "score" : 99.45,
   "shortDurationSentences" : [
-    {
-      "chapterId" : "ch01.xhtml",
-      "chapterName" : "Chapter 1",
-      "sentences" : [
-        {
-          "chapterSentence" : "“But…”",
-          "chapterSentenceId" : 354,
-          "duration" : 0.341,
-          "pace" : 0.341,
-          "transcriptionSentence" : "[_MISSING_TIMESTAMP_IDENTIFIER_]",
-          "zscore" : -1.565
-        }
-      ]
-    },
     {
       "chapterId" : "ch02.xhtml",
       "chapterName" : "Chapter 2",
       "sentences" : [
         {
-          "chapterSentence" : "“Yes. ",
-          "chapterSentenceId" : 422,
-          "duration" : 0.24,
-          "pace" : 0.24,
-          "transcriptionSentence" : " Yes.",
-          "zscore" : -1.603
+          "chapterSentence" : "“Bet?” ",
+          "chapterSentenceId" : 371,
+          "duration" : 0.45,
+          "pace" : 0.45,
+          "transcriptionSentence" : " bet ,",
+          "zscore" : -1.511
+        },
+        {
+          "chapterSentence" : "“Come on.”",
+          "chapterSentenceId" : 599,
+          "duration" : 0.38,
+          "pace" : 0.19,
+          "transcriptionSentence" : "Come on.\"",
+          "zscore" : -1.537
         }
       ]
     },
@@ -189,34 +276,26 @@
       "chapterName" : "Chapter 3",
       "sentences" : [
         {
-          "chapterSentence" : "“I…”",
-          "chapterSentenceId" : 184,
-          "duration" : 0.45,
-          "pace" : 0.45,
-          "transcriptionSentence" : ",",
-          "zscore" : -1.523
-        },
-        {
           "chapterSentence" : "“Father! ",
           "chapterSentenceId" : 598,
-          "duration" : 0.38,
-          "pace" : 0.38,
+          "duration" : 0.405,
+          "pace" : 0.405,
           "transcriptionSentence" : "Father ,",
-          "zscore" : -1.55
+          "zscore" : -1.528
         }
       ]
     },
     {
-      "chapterId" : "ch04.xhtml",
-      "chapterName" : "Chapter 4",
+      "chapterId" : "ch07.xhtml",
+      "chapterName" : "Chapter 7",
       "sentences" : [
         {
-          "chapterSentence" : "“Your Majesty?” ",
-          "chapterSentenceId" : 92,
-          "duration" : 0.5,
-          "pace" : 0.25,
-          "transcriptionSentence" : "Your Majesty ,\"",
-          "zscore" : -1.504
+          "chapterSentence" : "Chapter Seven",
+          "chapterSentenceId" : 0,
+          "duration" : 0.455,
+          "pace" : 0.228,
+          "transcriptionSentence" : " # seven",
+          "zscore" : -1.509
         }
       ]
     },
@@ -225,20 +304,28 @@
       "chapterName" : "Chapter 12",
       "sentences" : [
         {
-          "chapterSentence" : "“But—”",
-          "chapterSentenceId" : 206,
-          "duration" : 0.22,
-          "pace" : 0.22,
-          "transcriptionSentence" : " but",
-          "zscore" : -1.611
+          "chapterSentence" : "“Us?” ",
+          "chapterSentenceId" : 153,
+          "duration" : 0.463,
+          "pace" : 0.463,
+          "transcriptionSentence" : " Us ,",
+          "zscore" : -1.506
         },
         {
-          "chapterSentence" : "“Move!” ",
-          "chapterSentenceId" : 283,
-          "duration" : 0.495,
-          "pace" : 0.495,
-          "transcriptionSentence" : "Move ,\"",
-          "zscore" : -1.506
+          "chapterSentence" : "“But—”",
+          "chapterSentenceId" : 206,
+          "duration" : 0.19,
+          "pace" : 0.19,
+          "transcriptionSentence" : " but",
+          "zscore" : -1.61
+        },
+        {
+          "chapterSentence" : "“No.”",
+          "chapterSentenceId" : 440,
+          "duration" : 0.455,
+          "pace" : 0.455,
+          "transcriptionSentence" : "No.\"",
+          "zscore" : -1.509
         }
       ]
     },
@@ -249,18 +336,10 @@
         {
           "chapterSentence" : "“But…”",
           "chapterSentenceId" : 45,
-          "duration" : 0.21,
-          "pace" : 0.21,
+          "duration" : 0.22,
+          "pace" : 0.22,
           "transcriptionSentence" : " But",
-          "zscore" : -1.615
-        },
-        {
-          "chapterSentence" : "“Yes. ",
-          "chapterSentenceId" : 145,
-          "duration" : 0.5,
-          "pace" : 0.5,
-          "transcriptionSentence" : "Yes",
-          "zscore" : -1.504
+          "zscore" : -1.598
         }
       ]
     },
@@ -271,10 +350,10 @@
         {
           "chapterSentence" : "“Ah. ",
           "chapterSentenceId" : 92,
-          "duration" : 0.35,
-          "pace" : 0.35,
-          "transcriptionSentence" : "Ah ,",
-          "zscore" : -1.561
+          "duration" : 0.4,
+          "pace" : 0.4,
+          "transcriptionSentence" : " Ah ,",
+          "zscore" : -1.53
         }
       ]
     },
@@ -283,84 +362,34 @@
       "chapterName" : "Chapter 15",
       "sentences" : [
         {
-          "chapterSentence" : "“Forever?”",
-          "chapterSentenceId" : 112,
-          "duration" : 0.46,
-          "pace" : 0.46,
-          "transcriptionSentence" : "Forever ?\"",
-          "zscore" : -1.519
-        },
-        {
           "chapterSentence" : "“I…”",
           "chapterSentenceId" : 205,
           "duration" : 0.2,
           "pace" : 0.2,
           "transcriptionSentence" : "I",
-          "zscore" : -1.618
+          "zscore" : -1.606
         },
         {
-          "chapterSentence" : "“And?” ",
-          "chapterSentenceId" : 344,
-          "duration" : 0.455,
-          "pace" : 0.455,
-          "transcriptionSentence" : " and ,",
-          "zscore" : -1.521
+          "chapterSentence" : "“Nothing?” ",
+          "chapterSentenceId" : 313,
+          "duration" : 0.25,
+          "pace" : 0.25,
+          "transcriptionSentence" : "[_MISSING_TIMESTAMP_IDENTIFIER_]",
+          "zscore" : -1.587
         }
       ]
     },
     {
-      "chapterId" : "ch16.xhtml",
-      "chapterName" : "Chapter 16",
+      "chapterId" : "ch20.xhtml",
+      "chapterName" : "Chapter 20",
       "sentences" : [
         {
-          "chapterSentence" : "“No. ",
-          "chapterSentenceId" : 269,
-          "duration" : 0.271,
-          "pace" : 0.271,
-          "transcriptionSentence" : "No",
-          "zscore" : -1.591
-        }
-      ]
-    },
-    {
-      "chapterId" : "ch18.xhtml",
-      "chapterName" : "Chapter 18",
-      "sentences" : [
-        {
-          "chapterSentence" : "“Good. ",
-          "chapterSentenceId" : 292,
-          "duration" : 0.508,
-          "pace" : 0.508,
-          "transcriptionSentence" : "Good",
+          "chapterSentence" : "“Screaming?” ",
+          "chapterSentenceId" : 147,
+          "duration" : 0.475,
+          "pace" : 0.475,
+          "transcriptionSentence" : " Screaming ,",
           "zscore" : -1.501
-        }
-      ]
-    },
-    {
-      "chapterId" : "ch19.xhtml",
-      "chapterName" : "Chapter 19",
-      "sentences" : [
-        {
-          "chapterSentence" : "Please…",
-          "chapterSentenceId" : 186,
-          "duration" : 0.42,
-          "pace" : 0.42,
-          "transcriptionSentence" : "Please ,",
-          "zscore" : -1.534
-        }
-      ]
-    },
-    {
-      "chapterId" : "ch21.xhtml",
-      "chapterName" : "Chapter 21",
-      "sentences" : [
-        {
-          "chapterSentence" : "Topaz. ",
-          "chapterSentenceId" : 364,
-          "duration" : 0.455,
-          "pace" : 0.455,
-          "transcriptionSentence" : " Topaz ,",
-          "zscore" : -1.521
         }
       ]
     },
@@ -374,7 +403,7 @@
           "duration" : 0.32,
           "pace" : 0.32,
           "transcriptionSentence" : " but",
-          "zscore" : -1.573
+          "zscore" : -1.56
         }
       ]
     },
@@ -385,10 +414,10 @@
         {
           "chapterSentence" : "“But—”",
           "chapterSentenceId" : 188,
-          "duration" : 0.25,
-          "pace" : 0.25,
-          "transcriptionSentence" : "[_MISSING_TIMESTAMP_IDENTIFIER_]",
-          "zscore" : -1.599
+          "duration" : 0.2,
+          "pace" : 0.2,
+          "transcriptionSentence" : " But",
+          "zscore" : -1.606
         },
         {
           "chapterSentence" : "“You!” ",
@@ -396,7 +425,7 @@
           "duration" : 0.42,
           "pace" : 0.42,
           "transcriptionSentence" : "You ,\"",
-          "zscore" : -1.534
+          "zscore" : -1.522
         }
       ]
     },
@@ -407,10 +436,10 @@
         {
           "chapterSentence" : "“But…”",
           "chapterSentenceId" : 115,
-          "duration" : 0.275,
-          "pace" : 0.275,
+          "duration" : 0.38,
+          "pace" : 0.38,
           "transcriptionSentence" : " but",
-          "zscore" : -1.59
+          "zscore" : -1.537
         }
       ]
     },
@@ -419,12 +448,12 @@
       "chapterName" : "Chapter 30",
       "sentences" : [
         {
-          "chapterSentence" : "“Me?” ",
-          "chapterSentenceId" : 95,
-          "duration" : 0.438,
-          "pace" : 0.438,
-          "transcriptionSentence" : "Me ,\"",
-          "zscore" : -1.527
+          "chapterSentence" : "He did. ",
+          "chapterSentenceId" : 494,
+          "duration" : 0.44,
+          "pace" : 0.22,
+          "transcriptionSentence" : " He did.",
+          "zscore" : -1.515
         }
       ]
     },
@@ -435,18 +464,10 @@
         {
           "chapterSentence" : "“Sir!” ",
           "chapterSentenceId" : 60,
-          "duration" : 0.43,
-          "pace" : 0.43,
-          "transcriptionSentence" : " sir ,\"",
-          "zscore" : -1.531
-        },
-        {
-          "chapterSentence" : "“This?” ",
-          "chapterSentenceId" : 374,
-          "duration" : 0.39,
-          "pace" : 0.39,
-          "transcriptionSentence" : " This ,",
-          "zscore" : -1.546
+          "duration" : 0.368,
+          "pace" : 0.368,
+          "transcriptionSentence" : "Sir ,\"",
+          "zscore" : -1.542
         }
       ]
     },
@@ -455,20 +476,20 @@
       "chapterName" : "Chapter 35",
       "sentences" : [
         {
-          "chapterSentence" : "“Done!” ",
-          "chapterSentenceId" : 385,
-          "duration" : 0.48,
-          "pace" : 0.48,
-          "transcriptionSentence" : "Done ,\"",
-          "zscore" : -1.511
+          "chapterSentence" : "“No!” ",
+          "chapterSentenceId" : 359,
+          "duration" : 0.465,
+          "pace" : 0.465,
+          "transcriptionSentence" : "No !\"",
+          "zscore" : -1.505
         },
         {
-          "chapterSentence" : "Split! ",
-          "chapterSentenceId" : 449,
-          "duration" : 0.26,
-          "pace" : 0.26,
-          "transcriptionSentence" : " lit",
-          "zscore" : -1.595
+          "chapterSentence" : "Go! ",
+          "chapterSentenceId" : 447,
+          "duration" : 0.433,
+          "pace" : 0.433,
+          "transcriptionSentence" : "Go",
+          "zscore" : -1.517
         }
       ]
     },
@@ -477,34 +498,12 @@
       "chapterName" : "Chapter 36",
       "sentences" : [
         {
-          "chapterSentence" : "“Wait!” ",
-          "chapterSentenceId" : 148,
-          "duration" : 0.485,
-          "pace" : 0.485,
-          "transcriptionSentence" : "Wait !\"",
-          "zscore" : -1.51
-        },
-        {
           "chapterSentence" : "“But…”",
           "chapterSentenceId" : 183,
-          "duration" : 0.47,
-          "pace" : 0.47,
-          "transcriptionSentence" : " But ,",
-          "zscore" : -1.515
-        }
-      ]
-    },
-    {
-      "chapterId" : "ch37.xhtml",
-      "chapterName" : "Chapter 37",
-      "sentences" : [
-        {
-          "chapterSentence" : "“I…”",
-          "chapterSentenceId" : 40,
-          "duration" : 0.505,
-          "pace" : 0.505,
-          "transcriptionSentence" : "I —",
-          "zscore" : -1.502
+          "duration" : 0.266,
+          "pace" : 0.266,
+          "transcriptionSentence" : "But",
+          "zscore" : -1.581
         }
       ]
     },
@@ -515,10 +514,10 @@
         {
           "chapterSentence" : "“Sir?” ",
           "chapterSentenceId" : 64,
-          "duration" : 0.36,
-          "pace" : 0.36,
+          "duration" : 0.38,
+          "pace" : 0.38,
           "transcriptionSentence" : " Sir ,",
-          "zscore" : -1.557
+          "zscore" : -1.537
         }
       ]
     },
@@ -529,10 +528,10 @@
         {
           "chapterSentence" : "I—”",
           "chapterSentenceId" : 159,
-          "duration" : 0.25,
-          "pace" : 0.25,
-          "transcriptionSentence" : ",",
-          "zscore" : -1.599
+          "duration" : 0.175,
+          "pace" : 0.175,
+          "transcriptionSentence" : " reallof",
+          "zscore" : -1.615
         }
       ]
     },
@@ -541,12 +540,56 @@
       "chapterName" : "Chapter 47",
       "sentences" : [
         {
+          "chapterSentence" : "“Oh? ",
+          "chapterSentenceId" : 62,
+          "duration" : 0.432,
+          "pace" : 0.432,
+          "transcriptionSentence" : "Oh ,",
+          "zscore" : -1.518
+        },
+        {
           "chapterSentence" : "Idiot! ",
           "chapterSentenceId" : 235,
+          "duration" : 0.424,
+          "pace" : 0.424,
+          "transcriptionSentence" : " Idiot ,",
+          "zscore" : -1.521
+        }
+      ]
+    },
+    {
+      "chapterId" : "ch48.xhtml",
+      "chapterName" : "Chapter 48",
+      "sentences" : [
+        {
+          "chapterSentence" : "“What? ",
+          "chapterSentenceId" : 22,
           "duration" : 0.47,
           "pace" : 0.47,
-          "transcriptionSentence" : " Idiot ,",
-          "zscore" : -1.515
+          "transcriptionSentence" : "What ?",
+          "zscore" : -1.503
+        },
+        {
+          "chapterSentence" : "“Sir!” ",
+          "chapterSentenceId" : 162,
+          "duration" : 0.46,
+          "pace" : 0.46,
+          "transcriptionSentence" : " Sir ,",
+          "zscore" : -1.507
+        }
+      ]
+    },
+    {
+      "chapterId" : "ch49.xhtml",
+      "chapterName" : "Chapter 49",
+      "sentences" : [
+        {
+          "chapterSentence" : "They—”",
+          "chapterSentenceId" : 161,
+          "duration" : 0.16,
+          "pace" : 0.16,
+          "transcriptionSentence" : " They...",
+          "zscore" : -1.621
         }
       ]
     },
@@ -557,10 +600,10 @@
         {
           "chapterSentence" : "“But—”",
           "chapterSentenceId" : 311,
-          "duration" : 0.46,
-          "pace" : 0.46,
-          "transcriptionSentence" : "But",
-          "zscore" : -1.519
+          "duration" : 0.35,
+          "pace" : 0.35,
+          "transcriptionSentence" : " But",
+          "zscore" : -1.549
         }
       ]
     },
@@ -571,24 +614,10 @@
         {
           "chapterSentence" : "“No!” ",
           "chapterSentenceId" : 91,
-          "duration" : 0.46,
-          "pace" : 0.46,
+          "duration" : 0.34,
+          "pace" : 0.34,
           "transcriptionSentence" : " No ,",
-          "zscore" : -1.519
-        }
-      ]
-    },
-    {
-      "chapterId" : "ch52.xhtml",
-      "chapterName" : "Chapter 52",
-      "sentences" : [
-        {
-          "chapterSentence" : "Grow! ",
-          "chapterSentenceId" : 304,
-          "duration" : 0.45,
-          "pace" : 0.45,
-          "transcriptionSentence" : "Grow",
-          "zscore" : -1.523
+          "zscore" : -1.553
         }
       ]
     },
@@ -597,12 +626,12 @@
       "chapterName" : "Chapter 53",
       "sentences" : [
         {
-          "chapterSentence" : "Tell me. ",
-          "chapterSentenceId" : 72,
-          "duration" : 0.492,
-          "pace" : 0.246,
-          "transcriptionSentence" : " me ,",
-          "zscore" : -1.507
+          "chapterSentence" : "“No!” ",
+          "chapterSentenceId" : 81,
+          "duration" : 0.295,
+          "pace" : 0.295,
+          "transcriptionSentence" : "No ,\"",
+          "zscore" : -1.57
         }
       ]
     }
@@ -611,24 +640,26 @@
 
   ],
   "stageRunTimes" : {
-    "align" : 49.811,
-    "audio" : 6.57,
-    "epub" : 5.687,
-    "export" : 16.662,
-    "model" : 0.16,
-    "transcribe" : 431.914,
-    "xml" : 2.632
+    "align" : 48.491,
+    "audio" : 6.947,
+    "epub" : 6.87,
+    "export" : 15.613,
+    "model" : 0.178,
+    "transcribe" : 428.802,
+    "xml" : 2.44
   },
   "toolTitle" : "storyalign v1.2-beta3-dev",
+  "transcriberConfig" : "{ modelFile:ggml-tiny.en, beamSize:7, dtw:false}",
+  "transcriberIdentifier" : "whisper",
   "transcriptionStats" : {
-    "averagePace" : 0.399,
+    "averagePace" : 0.4,
     "avgSecsPerVoiceLen" : 0.088,
-    "endGaps" : 5071,
+    "endGaps" : 5070,
     "fastPaceThreshold" : 0.15,
-    "fastPaced" : 1,
-    "medianPace" : 0.374,
+    "fastPaced" : 0,
+    "medianPace" : 0.375,
     "repaired" : 0,
-    "segmentsCount" : 20227,
-    "startGaps" : 13304
+    "segmentsCount" : 20372,
+    "startGaps" : 13463
   }
 }

@@ -7,15 +7,27 @@ if (( $# > 0 )) && [[ "$1" != -* ]]; then
   shift
 fi
 
+targets=()
 for dir in "$rootDir"/**/*(/N); do
   [[ -f "$dir/testInfo.json" ]] || continue
-  epub=("$dir"/*.epub(N))
-  av=("$dir"/*.mrb(N) "$dir"/*.m4b(N))
+  if [[ "$dir" == *"expected" ]]; then
+    continue
+  fi
+  epub="${dir:t}.epub"
+  av=("$dir"/*.zip(N) "$dir"/*.m4b(N))
   (( ${#epub} >= 1 && ${#av} >= 1 )) || continue
+  targets+=("$dir")
+done
 
+N=${#targets}
+i=0
+
+for dir in ${targets}; do
+  let i=i+1
   (
     cd "$dir"
-    echo mkExpected "$(basename "$dir")"
-    mkExpected.sh "$@" "$(basename "$dir")"
+    basename="${dir:t}"
+    echo mkExpected.sh "${basename}" "(${i}/${N})"
+    mkExpected.sh "$@" "${basename}"
   )
 done
