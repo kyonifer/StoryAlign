@@ -26,7 +26,7 @@ public enum Granularity: String , OrderedCaseIterable, Codable, Sendable {
     }
 }
 
-public enum GranularityExpansion: Sendable, Equatable {
+public enum GranularityExpansion: Sendable, Equatable, Codable {
     case scope(Granularity)   // keep active until this boundary (>= granularity)
     case units(Int)           // keep at most N granularity units active
     

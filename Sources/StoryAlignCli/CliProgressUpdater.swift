@@ -108,7 +108,10 @@ struct CliProgressUpdater : ProgressListener {
         fflush(stdout)
     }
     
-    func modelName( for item:String) -> String {
+    static func modelName( for item:String) -> String {
         return String(item.replacingOccurrences(of: "ggml-", with: "").deletingPathExtension().prefix(24))
+    }
+    func modelName( for item:String) -> String {
+        return Self.modelName(for: item)
     }
 }

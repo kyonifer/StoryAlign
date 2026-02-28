@@ -12,6 +12,11 @@ public enum AudioLoaderType: String, Codable, CaseIterable,Sendable {
     case ffmpeg
 }
 
+enum AudioLoaderPCM {
+    static let sampleRate: Double = 16_000
+    static let channels: Int = 1
+}
+
 protocol AudioLoader : AlignmentSessionProviding , Sendable {
     func decode( from fileURL: URL ) async throws -> [Float]
     func getChapters( from url:URL ) async throws -> [ChapterInfo]

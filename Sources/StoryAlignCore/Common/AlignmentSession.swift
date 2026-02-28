@@ -18,6 +18,7 @@ public final class AlignmentSession : Sendable {
     public let request: AlignmentRequest
     public let config: AlignmentConfig
     public let logger: Logger
+    public let transcriberFactory:TranscriberFactory
     let progressTracker: ProgressTracker
 
     
@@ -28,11 +29,12 @@ public final class AlignmentSession : Sendable {
     ///   - config: Configuration knobs for the run.
     ///   - logger: Logger used for warnings/errors and any debug output.
     ///
-    public init(request: AlignmentRequest, config: AlignmentConfig, logger: Logger = NullLogger() ) {
+    public init(request: AlignmentRequest, config: AlignmentConfig, logger: Logger = NullLogger(), transcriberFactory:TranscriberFactory ) {
         self.request = request
         self.config = config
         self.logger = logger
         self.progressTracker = Self.buildProgressTracker(config: config, logger: logger)
+        self.transcriberFactory = transcriberFactory
     }
 
     /// Finish progress tracking and remove the session directory if this session created it.
@@ -48,6 +50,14 @@ public final class AlignmentSession : Sendable {
             return
         }
         try? FileManager.default.removeItem(at: request.sessionDir)
+    }
+    
+    public convenience init(request: AlignmentRequest, config: AlignmentConfig, logger: Logger = NullLogger(), whisperConfig:WhisperConfig ) {
+        self.init(request: request, config: config, logger: logger, transcriberFactory: WhisperTranscriberFactory(whisperConfig: whisperConfig) )
+    }
+    
+    public convenience init(request: AlignmentRequest, config: AlignmentConfig, logger: Logger = NullLogger(), speechAnalyzerConfig:SpeechAnalyzerConfig ) {
+        self.init(request: request, config: config, logger: logger, transcriberFactory: SpeechAnalyzerTranscriberFactory(speechAnalyzerConfig: speechAnalyzerConfig))
     }
 }
 
@@ -140,18 +150,21 @@ public struct AlignmentRequest : Sendable {
 /// best in practice.
 ///
 ///
-public struct AlignmentConfig : Sendable {
-    public let modelFile:String
+public struct AlignmentConfig : Sendable,Codable {
+    //public let modelFile:String
     public let audioLoaderType:AudioLoaderType
-    public let throttle:Bool
+    public let concurrency:Int
     public let contributors:[String]
-    public let whisperBeamSize:Int
-    public let whisperDtw:Bool
+    //public let whisperBeamSize:Int
+    //public let whisperDtw:Bool
     public let reportType:ReportType
     public let startManifestItemId:String?
     public let endManifestItemId:String?
     public let granularity:Granularity
     public let granularityExpansion:GranularityExpansion?
+    //public let transcriberType:TranscriberType
+    //public let speechAnalyzerBias:SpeechAnalyzerBias
+    //public let speechAnalyzerLocaleId:String?
 
     
     /// Create a config.
@@ -159,38 +172,38 @@ public struct AlignmentConfig : Sendable {
     /// - Parameters:
     ///   - modelFile: Whisper model `.bin` file.
     ///   - audioLoaderType: Audio backend (defaults to Apple frameworks).
-    ///   - throttle: Reduce resource use.
+    ///   - concurrency: # concurrent tasks when transcribing, aligning, ... Defaults to processor count
     ///   - whisperBeamSize: Beam size override. If nil, a default is chosen based on the model name.
     ///   - whisperDtw: Enable DTW (experimental, defaults to false).
     ///   - reportType: Whether to produce an alignment report and level of detail therein (defaults to `.none`).
     ///   - startChapter: Optional start chapter (manifest item id). -- can improve performance & resuls
     ///   - endChapter: Optional end chapter (manifest item id). -- can improve performance & resuls
     ///   - granularity: Highlight granularity (defaults to sentence).
+    ///   - granularityExpansion: use nested tags to expand active text rather than replace it
+    ///   - trancriberType: selected transcriber implementor
+    ///   - speechAnalyzerBias: bias transcription towards speed vs. accuracy
+    ///   - speechAnalyzerLocaleId: bcp 47 language tag for transcription
     ///   - extraContributors: Additional contributor strings for produced epub.
     ///
     public init(
-        modelFile:String,
         audioLoaderType:AudioLoaderType = .avfoundation,
-        throttle:Bool=false,
-        whisperBeamSize:Int? = nil,
-        whisperDtw:Bool? = false,
+        concurrency:Int=0,
         reportType:ReportType = .none,
         startChapter:String? = nil,
         endChapter:String? = nil,
         granularity:Granularity = .sentence,
         granularityExpansion:GranularityExpansion? = nil,
-        extraContributors:[String] = []
+        transcriberType:TranscriberType = .whisper,
+        extraContributors:[String] = [],
     ) {
-        self.modelFile = modelFile
         self.audioLoaderType = audioLoaderType
-        self.throttle = throttle
-        self.whisperDtw = whisperDtw ?? false
+        self.concurrency = concurrency
         self.reportType = reportType
         self.startManifestItemId = startChapter
         self.endManifestItemId = endChapter
         self.granularity = granularity
         self.granularityExpansion = granularityExpansion
-        
+
         self.contributors = {
             let coreVersion = StoryAlignVersion()
             let coreContributor = "\(coreVersion.toolName) v\(coreVersion.shortVersionStr)"
@@ -204,23 +217,6 @@ public struct AlignmentConfig : Sendable {
             
             return [coreContributor] + extraContributors
         }()
-
-        self.whisperBeamSize = {
-            if let beamSize = whisperBeamSize {
-                return beamSize
-            }
-            if modelFile.contains("tiny") {
-                return 7
-            }
-            if modelFile.contains("large") || modelFile.contains("medium") {
-                return 2
-            }
-            return 5  // whisper.cpp default
-        }()
-    }
-    
-    public var modelName: String {
-        URL(fileURLWithPath: modelFile).deletingPathExtension().lastPathComponent
     }
 }
 

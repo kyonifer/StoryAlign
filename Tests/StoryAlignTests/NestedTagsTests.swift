@@ -11,7 +11,7 @@ import XCTest
 import SwiftSoup
 
 class NestedTagsTests: XCTestCase {
-    let session = try! buildTestSession(cfg: .init(modelFile: "", granularity: .word, granularityExpansion: .scope(.sentence)))
+    let session = try! buildTestSession(cfg: .init( granularity: .word, granularityExpansion: .scope(.sentence)))
     var tagger:XHTMLTagger { XHTMLTagger(session: session) }
 
     func testSimpleNestedTagging() throws {

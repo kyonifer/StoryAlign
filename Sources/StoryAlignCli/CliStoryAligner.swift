@@ -81,7 +81,7 @@ struct CliStoryAligner {
         }
 
         let reportBuilder = AlignmentReportBuilder(session: session, alignedChapters: alignedChapters, rawTranscriptions: transcriptions)
-        let rpt = try reportBuilder.buildReport( epubPath: epubURL, audioPath: session.request.audioBookURLs[0], outPath: outputURL)
+        let rpt = try reportBuilder.buildReport(session:session, epub: eBook, audioBook: audioBook)
 
         return rpt
     }
@@ -123,8 +123,8 @@ private extension CliStoryAligner {
         }
         
         logger.log(.timestamp, "Starting transcription")
-        let transcriber = TranscriberFactory.transcriber(session: session)
-        let transcriptions = try await transcriber.transcribe(audioBook: audioBook, for: eBook)
+        let transcriber = session.transcriberFactory.transcriber(session: session)
+        let transcriptions = try await transcriber.transcribe( epub:eBook, audioBook: audioBook)
         logger.log(.timestamp, "Completed transcription")
         
         return (transcriptions,true)

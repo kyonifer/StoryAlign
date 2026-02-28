@@ -102,7 +102,8 @@ public struct Aligner : AlignmentSessionProviding, Sendable {
         rawSegs.enumerated().forEach { (index,seg) in
             logger.log(.debug, "Segment \(index): \(seg.description)", indentLevel: 1)
         }
-        let transcriber = TranscriberFactory.transcriber(session: session)
+        //let transcriber = TranscriberFactory.transcriber(session: session)
+        let transcriber = session.transcriberFactory.transcriber(session: session)
         let transcriptions = try rawTranscriptions.map { try transcriber.buildTranscription(from: $0) }
         
         //let allChapterSentences = ebook.manifest.flatMap { $0.xhtmlSentences }
@@ -181,7 +182,7 @@ public struct Aligner : AlignmentSessionProviding, Sendable {
         }
         let usedTranscriptionOffsets = UsedOffets(count: lastItem.spineItemIndex+1)
 
-        let nThreads = sessionConfig.throttle ? 1 : 0
+        let nThreads = sessionConfig.concurrency
         let firstPassAlignments:[AlignedChapter] = try await manifestItems.asyncCompactMap(concurrency: nThreads) { (manifestItem) -> AlignedChapter? in
             guard let alignedItem = try align(manifestItem: manifestItem, withTranscription: fullTranscription, usedOffsets: usedTranscriptionOffsets, transcriptionNGramIndex: transcriptionNgramIndex ) else {
                 return nil
