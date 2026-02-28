@@ -9,6 +9,7 @@ import Foundation
 
 public struct AudioBook : Codable {
     public let audioFiles:[AudioFile]
+    var duration:TimeInterval { audioFiles.reduce(0) { $0 + $1.duration } }
 }
 
 public struct AudioFile : Codable, Hashable, Sendable {

@@ -189,7 +189,7 @@ public class AlignmentReportBuilder : AlignmentSessionProviding {
         self.rawTranscriptions = rawTranscriptions
     }
     
-    public func buildReport( epubPath:URL?, audioPath:URL?, outPath:URL?  ) throws -> AlignmentReport {
+    public func buildReport( session:AlignmentSession, epub:EpubDocument, audioBook:AudioBook  ) throws -> AlignmentReport {
         try Task.checkCancellation()
 
         progressTracker.updateProgress(for: .report, event: .start)
@@ -204,19 +204,22 @@ public class AlignmentReportBuilder : AlignmentSessionProviding {
         }()
         
         let stageRunTimes = progressTracker.completedStageRunTimes.mapValues { $0.roundToMs()}
+        
+        let transcriber = session.transcriberFactory.transcriber(session: session)
 
         let rpt = AlignmentReport(
+            alignmentConfig:sessionConfig,
             toolTitle: toolTitle,
             osVersion: osVersion,
-            epubPath: epubPath,
-            audioPath: audioPath,
-            //outputPath: outPath,
-            modelName: sessionConfig.modelName,
-            beamSize: sessionConfig.whisperBeamSize,
-            runtime: runtime,
-            score: score,
+            epubURL: session.request.epubURL,
+            audioURLs: session.request.audioBookURLs,
+            audioBookDuration: audioBook.duration.roundToCs() ,
+            Runtime: runtime.roundToMs(),
+            Score: score,
             stageRunTimes: stageRunTimes,
             alignmentStats: alignmentStats,
+            transcriberIdentifier: transcriber.identifier,
+            transcriberConfig: transcriber.formattedConfig,
             transcriptionStats: trancriptionStats,
             rebuiltSentences: rebuiltSentences,
             fastPaceSentences: fastPaceSentences,
@@ -517,17 +520,18 @@ public class AlignmentReportBuilder : AlignmentSessionProviding {
 
 
 public struct AlignmentReport : Codable {
+    let alignmentConfig:AlignmentConfig
     let toolTitle:String
     let osVersion:String
-    let epubPath: URL?
-    let audioPath: URL?
-    //let outputPath: URL?
-    let modelName: String
-    let beamSize:Int
-    let runtime:TimeInterval
-    let score:Double
+    let epubURL: URL
+    let audioURLs: [URL]
+    let audioBookDuration:TimeInterval
+    let Runtime:TimeInterval  // Leave as capitalized to keep at top of
+    let Score:Double          // Leave as capitalized to keep at top of
     let stageRunTimes:[ProgressStage:TimeInterval]
     let alignmentStats:AlignmentStats
+    let transcriberIdentifier:String
+    let transcriberConfig:String
     let transcriptionStats:TranscriptionStats
     let rebuiltSentences:[ChapterReport]
     let fastPaceSentences:[ChapterReport]
@@ -535,6 +539,10 @@ public struct AlignmentReport : Codable {
     let shortDurationSentences:[ChapterReport]
     let longDurationSentences:[ChapterReport]
     let missingChapterSentences:[ChapterSentences]
+    
+    public var score:Double { Score }
+    public var runtime:TimeInterval { Runtime }
+
 }
 
 
@@ -585,30 +593,41 @@ public struct AlignmentReportFormatter : AlignmentSessionProviding {
         var s = "\n\n"
         
         s += sepStr
-        s +=     "Build:    \(toolTitle)\n"
-        if let epubPath = report.epubPath {
-            s += "Epub:     \(epubPath.lastPathComponent)\n"
-        }
-        if let audioPath = report.audioPath {
-            s += "Audio:    \(audioPath.lastPathComponent)\n"
-        }
-       // if let outputPath = report.outputPath {
-       //     s += "Output:   \(outputPath.lastPathComponent)\n"
-       // }
-        //if session.transcriber == .whisper {
-        s +=     "Model:    \(report.modelName)\n"
-        s +=     "Beam:     \(report.beamSize)\n"
-        s +=     "OS:       \(report.osVersion)\n"
-        //}
+        s += "Epub:     \(report.epubURL.lastPathComponent)\n"
+        s += "Audio:    \(report.audioURLs.map { $0.lastPathComponent }.joined(separator: ", ")) (\(report.audioBookDuration.HHMMSS))\n"
         s +=  sep2Str
-        s +=     "Run time: \(report.runtime.HHMMSS)\n"
-        s +=     "Score:    \(report.score)\n"
+        s += "Run time: \(report.Runtime.HHMMSS)\n"
+        s += "Score:    \(report.Score)\n"
         s += sepStr
-        s += "\n"
         
         if sessionConfig.reportType == .score {
             return s
         }
+        
+
+        s += "Build:    \(toolTitle)\n"
+        s += "OS:       \(report.osVersion)\n"
+        s += "\n"
+
+
+        s += "Transcriber: \(report.transcriberIdentifier)\n"
+        s += "    \(report.transcriberConfig)"
+        
+        /*
+        if report.alignmentConfig.transcriberType == .whisper {
+            s += "    Model:    \(report.alignmentConfig.modelName)\n"
+            s += "    Beam:     \(report.alignmentConfig.whisperBeamSize)\n"
+            s += "    DTW:      \(report.alignmentConfig.whisperDtw)\n"
+        }
+        else {
+            s += "    Bias:     \(report.alignmentConfig.speechAnalyzerBias)\n"
+        }
+        //}
+         */
+
+
+        s += "\n"
+
         
         let stageFormatter = ProgressFormatter()
         s += "Run times\n---------\n"
