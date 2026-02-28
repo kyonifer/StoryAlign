@@ -1,22 +1,37 @@
 {
+  "Runtime" : 67.653,
+  "Score" : 99.91,
+  "alignmentConfig" : {
+    "audioLoaderType" : "avfoundation",
+    "concurrency" : 0,
+    "contributors" : [
+      "storyalign v1.2-beta3-dev"
+    ],
+    "endManifestItemId" : "item19",
+    "granularity" : "segment",
+    "reportType" : "json",
+    "startManifestItemId" : "item3"
+  },
   "alignmentStats" : {
     "chapterSentenceCount" : 1961,
-    "exactMatches" : 1,
+    "exactMatches" : 0,
     "interpolated" : 0,
-    "matchesIgnoringAllPunctuation" : 424,
-    "matchesIgnoringEndsPunctuation" : 268,
+    "matchesIgnoringAllPunctuation" : 447,
+    "matchesIgnoringEndsPunctuation" : 264,
     "missedChapterSentences" : 0,
     "missedChapters" : 0,
-    "nearMatchs" : 738,
-    "recoverable" : 6,
-    "skipped" : 6,
-    "smilSpans" : 3420,
-    "trimmedLeadingMatches" : 524,
+    "nearMatchs" : 710,
+    "recoverable" : 5,
+    "skipped" : 5,
+    "smilSpans" : 3416,
+    "trimmedLeadingMatches" : 535,
     "wordCount" : 32535
   },
-  "audioPath" : "file:.\/Tests\/TestBooks\/epub2\/The_Time_Machine\/The_Time_Machine.m4b",
-  "beamSize" : 7,
-  "epubPath" : "file:.\/Tests\/TestBooks\/epub2\/The_Time_Machine\/The_Time_Machine.epub",
+  "audioBookDuration" : 12411.04,
+  "audioURLs" : [
+    "file:.\/Tests\/TestBooks\/epub2\/The_Time_Machine\/The_Time_Machine.m4b"
+  ],
+  "epubURL" : "file:.\/Tests\/TestBooks\/epub2\/The_Time_Machine\/The_Time_Machine.epub",
   "fastPaceSentences" : [
     {
       "chapterId" : "item6",
@@ -25,10 +40,10 @@
         {
           "chapterSentence" : "> ",
           "chapterSentenceId" : 2,
-          "duration" : 0.08,
-          "pace" : 0.08,
+          "duration" : 0.06,
+          "pace" : 0.06,
           "transcriptionSentence" : " I",
-          "zscore" : -1.51
+          "zscore" : -1.686
         }
       ]
     }
@@ -39,13 +54,10 @@
   "missingChapterSentences" : [
 
   ],
-  "modelName" : "ggml-tiny.en",
   "osVersion" : "macOS 26.3",
   "rebuiltSentences" : [
 
   ],
-  "runtime" : 63.479725458,
-  "score" : 99.9,
   "shortDurationSentences" : [
 
   ],
@@ -53,25 +65,27 @@
 
   ],
   "stageRunTimes" : {
-    "align" : 12.353,
-    "alignWords" : 0.813,
-    "audio" : 0.821,
-    "epub" : 0.431,
-    "export" : 2.163,
-    "model" : 0.158,
-    "transcribe" : 44.451,
-    "xml" : 1.924
+    "align" : 12.489,
+    "alignWords" : 0.812,
+    "audio" : 0.823,
+    "epub" : 0.427,
+    "export" : 2.281,
+    "model" : 0.161,
+    "transcribe" : 48.676,
+    "xml" : 1.594
   },
   "toolTitle" : "storyalign v1.2-beta3-dev",
+  "transcriberConfig" : "{ modelFile:ggml-tiny.en, beamSize:7, dtw:false}",
+  "transcriberIdentifier" : "whisper",
   "transcriptionStats" : {
     "averagePace" : 0.362,
     "avgSecsPerVoiceLen" : 0.083,
-    "endGaps" : 1006,
+    "endGaps" : 1036,
     "fastPaceThreshold" : 0.15,
     "fastPaced" : 0,
-    "medianPace" : 0.346,
+    "medianPace" : 0.347,
     "repaired" : 0,
-    "segmentsCount" : 2396,
-    "startGaps" : 200
+    "segmentsCount" : 2393,
+    "startGaps" : 201
   }
 }

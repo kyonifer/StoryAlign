@@ -69,9 +69,11 @@ struct AvAudioLoader : AudioLoader {
         let end = CMTime(seconds: audioFileInfo.endTmeInterval, preferredTimescale: 600)
         let timeRange = CMTimeRange(start: start, end: end)
         
+
         guard let exportSession = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetAppleM4A) else {
-            throw NSError(domain: "ExportError", code: -1)
+            throw StoryAlignError( "Error extracting audio -- could not create export session" )
         }
+
         exportSession.timeRange = timeRange
         try await exportSession.export( to: audioFileInfo.filePath,  as: .m4a )
         return
@@ -97,22 +99,27 @@ extension AvAudioLoader {
         let inFmt  = file.processingFormat
         let outFmt = AVAudioFormat(
             commonFormat: .pcmFormatFloat32,
-            sampleRate: 16_000,
+            sampleRate: AudioLoaderPCM.sampleRate,
             //channels: inFmt.channelCount,
-            channels: 1,
+            channels:  AVAudioChannelCount( AudioLoaderPCM.channels ),
             interleaved: false
         )!
         let converter = AVAudioConverter(from: inFmt, to: outFmt)!
         converter.sampleRateConverterQuality = .max
+        converter.sampleRateConverterAlgorithm = AVSampleRateConverterAlgorithm_Mastering
+        _ = converter.sampleRateConverterQuality
+        _ = converter.sampleRateConverterAlgorithm
 
+        let chunkFrames: AVAudioFrameCount = 8192
+        var out: [Float] = []
+
+        /*
         let inBuf = AVAudioPCMBuffer(
             pcmFormat: inFmt,
             frameCapacity: AVAudioFrameCount(file.length)
         )!
         try file.read(into: inBuf)
         
-        var out: [Float] = []
-        let chunkFrames: AVAudioFrameCount = 8192
         
         final class InputState: @unchecked Sendable {
             let fmt: AVAudioFormat
@@ -147,11 +154,52 @@ extension AvAudioLoader {
             outStatus.pointee = .haveData
             return chunk
         }
+         */
+        
+        final class InputBlockState: @unchecked Sendable {
+            let file: AVAudioFile
+            let inBuf: AVAudioPCMBuffer
+            var hitEOF = false
+            
+            init(file: AVAudioFile, inFmt: AVAudioFormat, chunkFrames: AVAudioFrameCount) {
+                self.file = file
+                self.inBuf = AVAudioPCMBuffer(pcmFormat: inFmt, frameCapacity: chunkFrames)!
+            }
+        }
+        
+        let state = InputBlockState(file: file, inFmt: inFmt, chunkFrames: chunkFrames)
+        
+        let inputBlock: AVAudioConverterInputBlock = { requestedFrames, outStatus in
+            if state.hitEOF {
+                outStatus.pointee = .endOfStream
+                return nil
+            }
+            
+            let toRead = min(chunkFrames, requestedFrames)
+            state.inBuf.frameLength = 0
+            try? file.read(into: state.inBuf, frameCount: toRead)
+            
+            if state.inBuf.frameLength == 0 {
+                state.hitEOF = true
+                outStatus.pointee = .endOfStream
+                return nil
+            }
+            
+            outStatus.pointee = .haveData
+            return state.inBuf
+        }
+        
 
         var error: NSError?
+        converter.reset()
 
         while true {
             let outBuf = AVAudioPCMBuffer(pcmFormat: outFmt, frameCapacity: chunkFrames)!
+            outBuf.frameLength = chunkFrames
+            if let p = outBuf.floatChannelData?[0] {
+                p.initialize(repeating: 0, count: Int(chunkFrames))
+            }
+            outBuf.frameLength = 0
             
             let status = converter.convert(to: outBuf, error: &error, withInputFrom: inputBlock)
             
@@ -164,7 +212,7 @@ extension AvAudioLoader {
             if status == .haveData { continue }
             if status == .inputRanDry { continue }
             if status == .endOfStream { break }
-            throw error ?? NSError(domain: "AudioConversion", code: -1, userInfo: nil)
+            throw error ?? StoryAlignError( "AudioConversion error")
         }
         
         return out
