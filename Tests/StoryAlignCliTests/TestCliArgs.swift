@@ -14,14 +14,14 @@ import Foundation
 final class TestCliArgs: XCTestCase {
     let toolName = "storyalign"
     func testLastArgFlag() throws {
-        let args: [String] = [toolName, "--throttle", "test.epub", "test.m4b"]
+        let args: [String] = [toolName, "--concurrency=2", "test.epub", "test.m4b"]
         let storyAlignArgs:StoryAlignArgs = try CliArgsParser().parse(from:args)
-        XCTAssertEqual(storyAlignArgs.throttle, true)
+        XCTAssertEqual(storyAlignArgs.concurrency, 2)
         XCTAssertEqual(storyAlignArgs.positionals?.count , 2)
     }
     
     func testBadType() throws {
-        let args: [String] = [toolName, "--session-dir=3", "--throttle", "test.epub", "test.m4b"]
+        let args: [String] = [toolName, "--session-dir=3",  "test.epub", "test.m4b"]
         do {
             let _:StoryAlignArgs = try CliArgsParser().parse(from:args)
         }
@@ -33,7 +33,7 @@ final class TestCliArgs: XCTestCase {
     }
     
     func testNumAsString() throws {
-        let args: [String] = [toolName, "--session-dir=\"3\"", "--throttle", "test.epub", "test.m4b"]
+        let args: [String] = [toolName, "--session-dir=\"3\"", "test.epub", "test.m4b"]
         let storyAlignArgs:StoryAlignArgs = try CliArgsParser().parse(from:args)
         XCTAssert(storyAlignArgs.sessionDir == "3")
         
@@ -41,7 +41,7 @@ final class TestCliArgs: XCTestCase {
         let storyAlignArgs2:StoryAlignArgs = try CliArgsParser().parse(from:args2)
         XCTAssert(storyAlignArgs2.sessionDir == "3" )
         
-        let args3: [String] = [toolName, "--session-dir='\"3\"'", "--throttle", "test.epub", "test.m4b"]
+        let args3: [String] = [toolName, "--session-dir='\"3\"'", "test.epub", "test.m4b"]
         let storyAlignArgs3:StoryAlignArgs = try CliArgsParser().parse(from:args3)
         XCTAssert(storyAlignArgs3.sessionDir == "\"3\"")
     }

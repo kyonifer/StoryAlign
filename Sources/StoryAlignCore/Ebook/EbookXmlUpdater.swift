@@ -56,7 +56,7 @@ extension EpubXmlUpdater {
         
         progressTracker.updateProgress(for: .xml, event:.start, total: totalBytes )
         
-        let nThreads = sessionConfig.throttle ? 1 : 0
+        let nThreads = sessionConfig.concurrency
         let _ = try await alignedChapters.enumerated().asyncCompactMap(concurrency: nThreads) { (index,chapter) -> (URL, String)? in
             let manifestItem = chapter.manifestItem
             

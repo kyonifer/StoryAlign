@@ -70,7 +70,7 @@ public struct AudioFileProcessor : AlignmentSessionProviding, Sendable {
         let totalFiles = audioUrlFiles.reduce(0) { $0 + $1.1.count }
         progressTracker.updateProgress(for: .audio, event: .start, total: totalFiles)
         
-        let nThreads = sessionConfig.throttle ? 1 : 0
+        let nThreads = sessionConfig.concurrency
         let extractedAudioUrlFiles = try await audioUrlFiles.asyncMap( concurrency: nThreads ) { (url,audioFiles) in
             let extractedAudioFiles = try await audioFiles.asyncMap { audioFile in
                 try Task.checkCancellation()

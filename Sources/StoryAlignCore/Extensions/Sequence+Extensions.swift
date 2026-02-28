@@ -28,7 +28,7 @@ public extension Sequence where Element: Sendable {
         var iter = elems.makeIterator()
 
         return try await withThrowingTaskGroup(of: (Int, T?).self) { group in
-            let maxC = concurrency <= 0 ? elems.count : concurrency
+            let maxC = concurrency > 0 ? concurrency : ProcessInfo.processInfo.processorCount
             let batch = Swift.min(maxC, elems.count)
             
             for _ in 0..<batch {

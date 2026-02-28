@@ -57,7 +57,7 @@ extension WordAligner {
         //let totalWordCount = alignedChapters.reduce(0) { $0 + $1.alignedSentencesWordCount }
         //progressTracker.updateProgress(for: .alignWords, event:.start, total: totalWordCount)
         
-        let nThreads = sessionConfig.throttle ? 1 : 0
+        let nThreads = sessionConfig.concurrency
         let wordChapters:[AlignedChapter] = try await alignedChapters.asyncMap(concurrency: nThreads) {
             try await alignWords(inChapter: $0, granularity: granularity)
         }

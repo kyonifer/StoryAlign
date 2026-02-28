@@ -8,8 +8,10 @@
 import Foundation
 import StoryAlignCore
 import ZIPFoundation
+import Speech
 
 
+#if os(macOS) || os(Linux)
 
 @main
 struct StoryAlignMain {
@@ -60,7 +62,7 @@ struct StoryAlignMain {
     static func runCli() async throws {
         let storyAlignArgs:StoryAlignArgs = try CliArgsParser().parse()
         
-        try self.validate( storyAlignArgs )
+        try await self.validate( storyAlignArgs )
         let logger = CliLogger(minimumLevel: storyAlignArgs.logLevel ?? .warn )
 
         if storyAlignArgs.listChapters ?? false {
@@ -69,9 +71,17 @@ struct StoryAlignMain {
             return
         }
         
+        let concurrency = {
+            if storyAlignArgs.throttle ?? false {
+                logger.log( .warn , "'--throttle' is deprecated. Please use '--concurrency=1'.")
+                return 1
+            }
+            return storyAlignArgs.concurrency ?? 0
+        }()
+        
         let (granularity,expansion) = try StoryAlignArgs.parseGranularity(storyAlignArgs.granularity) ?? (nil,nil)
         
-        let whisperModel = try resolveWhisperModel(storyAlignArgs: storyAlignArgs)
+        //let whisperModel = try resolveWhisperModel(storyAlignArgs: storyAlignArgs)
         
         let (startManifestItemId, endManifestItemId) = try StoryAlignChapterHelper.resolveStartAndEndIds(storyAlignArgs: storyAlignArgs, logger: logger)
         
@@ -81,12 +91,8 @@ struct StoryAlignMain {
             sessionDir: storyAlignArgs.sessionDir
         )
         let cfg = AlignmentConfig(
-            modelFile: whisperModel,
-            //runStage: storyAlignArgs.runStage,
             audioLoaderType: storyAlignArgs.audioLoader ?? .avfoundation,
-            throttle: storyAlignArgs.throttle ?? false,
-            whisperBeamSize: storyAlignArgs.whisperBeamSize,
-            whisperDtw: storyAlignArgs.whisperDtw,
+            concurrency: concurrency,
             reportType: storyAlignArgs.reportType ?? .none,
             startChapter: startManifestItemId,
             endChapter: endManifestItemId,
@@ -94,7 +100,8 @@ struct StoryAlignMain {
             granularityExpansion: expansion,
             extraContributors: ["\(toolName) v\(version.shortVersionStr)"]
         )
-        let session = AlignmentSession(request: req, config: cfg, logger: logger)
+        let transcriberFactory = try buildTranscriberFactory(storyAlignArgs: storyAlignArgs)
+        let session = AlignmentSession(request: req, config: cfg, logger: logger, transcriberFactory: transcriberFactory)
         defer {
             session.cleanup()
         }
@@ -106,6 +113,7 @@ struct StoryAlignMain {
             let progressKind = storyAlignArgs.progressKind ?? .detailed
             session.addProgressListener(CliProgressUpdater(kind:progressKind))
         }
+
         
         if let runStage = storyAlignArgs.runStage, runStage != .all {
             let storyAligner = CliStoryAligner(session: session)
@@ -124,6 +132,16 @@ struct StoryAlignMain {
         if let rpt = alignmentResult.report {
             try writeReport(rpt, outputURL: storyAlignArgs.outputURL, session: session)
         }
+    }
+    
+    static func buildTranscriberFactory( storyAlignArgs:StoryAlignArgs ) throws -> TranscriberFactory {
+        if storyAlignArgs.transcriber == .speechanalyzer {
+            let config = SpeechAnalyzerConfig( bias:storyAlignArgs.speechAnalyzerBias ?? .fast, localeId:storyAlignArgs.speechAnalyzerLocaleId )
+            return SpeechAnalyzerTranscriberFactory(speechAnalyzerConfig: config)
+        }
+        let whisperModel = try resolveWhisperModel(storyAlignArgs: storyAlignArgs)
+        let whisperConfig = WhisperConfig(modelFile: whisperModel, beamSize: storyAlignArgs.whisperBeamSize, dtw: storyAlignArgs.whisperDtw )
+        return WhisperTranscriberFactory(whisperConfig: whisperConfig)
     }
 
     static func writeReport( _ rpt:AlignmentReport, outputURL:URL, session:AlignmentSession ) throws {
@@ -155,7 +173,7 @@ struct StoryAlignMain {
 }
 
 extension StoryAlignMain {
-    static func validate(_ cli:StoryAlignArgs ) throws {
+    static func validate(_ cli:StoryAlignArgs ) async throws {
         let audioExtensions = AudioFileProcessor.supportedExtensions + ["zip"]
         let epubExtensions = ["epub", "epub2", "epub3"]
         let fileMgr = FileManager.default
@@ -227,6 +245,16 @@ extension StoryAlignMain {
                 try fileMgr.createDirectory(at: dirUrl, withIntermediateDirectories: true)
             }
         }
+        
+        
+        if cli.transcriber == .speechanalyzer {
+            if let localeId = cli.speechAnalyzerLocaleId {
+                let supportedLocales = await SpeechTranscriber.supportedLocales.map { $0.identifier }
+                if !supportedLocales.contains(localeId) && !supportedLocales.contains(SpeechAnalyzerTranscriber.normalizedLocaleId(localeId)) {
+                    throw CliError( "Locale: '\(localeId)' not supported on this device. Supported locales are: \(supportedLocales.joined(separator: ", ")).")
+                }
+            }
+        }
     }
     
 
@@ -237,8 +265,8 @@ extension StoryAlignMain {
         let whisperModel = try resolveOrDownload(
             providedPath: storyAlignArgs.whisperModel,
             remoteURLs: [
-                 URL(string:"https://github.com/richwaters/whisper.cpp/releases/download/v1.7.5-static-xcframework/ggml-tiny.en.bin")!,
-                 URL(string:"https://github.com/richwaters/whisper.cpp/releases/download/v1.7.5-static-xcframework/ggml-tiny.en-encoder.mlmodelc.zip")!
+                 URL(string:"https://codeberg.org/richwaters/whisper.cpp-static-binaries/releases/download/v1.8.3-static-xcframework/ggml-tiny.en.bin")!,
+                 URL(string:"https://codeberg.org/richwaters/whisper.cpp-static-binaries/releases/download/v1.8.3-static-xcframework/ggml-tiny.en-encoder.mlmodelc.zip")!
             ],
     //                                                              //  column mark
             downloadPrompt:
@@ -302,6 +330,8 @@ extension StoryAlignMain {
         try fm.createDirectory(at: dir, withIntermediateDirectories: true)
         for (remoteURL, target) in zip(remoteURLs, targets) {
             print( "Downloading \(remoteURL) ...", terminator: "")
+            fflush(stdout)
+
             let data = try Data(contentsOf: remoteURL)
             try data.write(to: target)
             
@@ -310,7 +340,8 @@ extension StoryAlignMain {
                 try fm.removeItem(at: target)
             }
             
-            print ( "complete")
+            print ( "complete" )
+            fflush(stdout)
         }
         return targets.first!.path
     }
@@ -353,3 +384,14 @@ extension StoryAlignMain {
     }
 }
 
+#else
+
+@main
+struct StoryAlignMain {
+    static func main() async throws {
+        throw CliError("storyalign command line tool is not available on iOS")
+    }
+}
+
+
+#endif
