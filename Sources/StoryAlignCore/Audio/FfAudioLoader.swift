@@ -8,6 +8,7 @@
 
 import Foundation
 
+#if os(macOS) || os(Linux)
 
 struct FfAudioLoader : AudioLoader {
     let session: AlignmentSession
@@ -17,9 +18,9 @@ struct FfAudioLoader : AudioLoader {
             "-i", fileURL.path,
             "-f", "f32le",
             "-acodec", "pcm_f32le",
-            "-ac", "1",
-            "-ar", "16000",
-            "-"  
+            "-ac", "\(AudioLoaderPCM.channels)",
+            "-ar", "\(Int(AudioLoaderPCM.sampleRate))",
+            "-"
         ])
 
         let sampleCount = audioData.count / MemoryLayout<Float>.size
@@ -294,4 +295,28 @@ struct FfMpegger {
 
 }
 
+#else
+struct FfAudioLoader : AudioLoader {
+    let session: AlignmentSession
+    
+    func decode(from fileURL: URL) async throws -> [Float] {
+        throw( StoryAlignError("FFmpeg not available") )
+    }
+    
+    func getChapters(from url: URL) async throws -> [ChapterInfo] {
+        throw( StoryAlignError("FFmpeg not available") )
 
+    }
+    
+    func extractAudio(from url: URL, using audioFileInfo: AudioFile) async throws {
+        throw( StoryAlignError("FFmpeg not available") )
+    }
+    
+    func outputPathExtension(from url: URL) async throws -> String {
+        throw( StoryAlignError("FFmpeg not available") )
+
+    }
+
+}
+
+#endif

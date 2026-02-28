@@ -1,7 +1,7 @@
 
 import SwiftUI
 import UniformTypeIdentifiers
-import AppKit
+import Combine
 import StoryAlignCore
 
 
@@ -39,8 +39,19 @@ struct ContentView: View {
             Divider()
 
             HStack(spacing: 10) {
-                Button("Choose Whisper Model…") { vm.beginPick( .model) }
-                Text(vm.modelURL?.lastPathComponent ?? "No model selected")
+                Text("Transcriber:")
+                Picker("Transcriber", selection: $vm.transcriberKind) {
+                    Text("SpeechAnalyzer").tag(TranscriberType.speechanalyzer)
+                    Text("Whisper").tag(TranscriberType.whisper)
+                }
+                .pickerStyle(.segmented)
+            }
+
+            HStack(spacing: 10) {
+                if vm.transcriberKind == .whisper {
+                    Button("Choose Whisper Model…") { vm.beginPick(.model) }
+                    Text(vm.modelURL?.lastPathComponent ?? "No model selected")
+                }
             }
 
             Divider()
@@ -65,7 +76,7 @@ struct ContentView: View {
             GroupBox {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 6) {
-                        ForEach(vm.stageLines, id:\.stage) { line in
+                        ForEach(vm.stageLines, id:\.lineId) { line in
                             Text(line.text)
                                 .font(.system(.body, design: .monospaced))
                         }
@@ -89,7 +100,14 @@ struct ContentView: View {
         ) { result in
             vm.finishPick(result: result)
         }
-
+        .fileExporter(
+            isPresented: $vm.isExporting,
+            document: vm.exportDoc,
+            contentType: UTType(filenameExtension: "epub") ?? .data,
+            defaultFilename: vm.exportSuggestedName
+        ) { result in
+            vm.finishExport(result: result)
+        }
     }
 }
 
@@ -113,7 +131,24 @@ final class AlignmentViewModel: ObservableObject {
     
     @Published var isPicking = false
     private var pickKind: PickKind?
-    var canRun: Bool { epubURL != nil && m4bURL != nil && modelURL != nil }
+    
+    @Published var transcriberKind: TranscriberType = .speechanalyzer {
+        didSet {
+            if transcriberKind != .whisper {
+                modelURL = nil
+            }
+        }
+    }
+    
+    var canRun: Bool {
+        guard epubURL != nil && m4bURL != nil else { return false }
+        if transcriberKind == .whisper { return modelURL != nil }
+        return true
+    }
+        
+    @Published var isExporting = false
+    @Published var exportDoc: ExportDocument?
+    @Published var exportSuggestedName: String = "narrated.epub"
 }
 
 
@@ -133,7 +168,7 @@ extension AlignmentViewModel {
 
         let epubURL = self.epubURL!
         let m4bURL = self.m4bURL!
-        let modelURL = self.modelURL!
+        let modelURL = self.modelURL
 
         task = Task { [weak self] in
             guard let self else { return }
@@ -141,14 +176,14 @@ extension AlignmentViewModel {
         }
     }
 
-    private func runAlignment(epubURL: URL, m4bURL: URL, modelURL: URL) async {
+    private func runAlignment(epubURL: URL, m4bURL: URL, modelURL: URL?) async {
         let epubAccess = epubURL.startAccessingSecurityScopedResource()
         let m4bAccess = m4bURL.startAccessingSecurityScopedResource()
-        let modelAccess = modelURL.startAccessingSecurityScopedResource()
+        let modelAccess = modelURL?.startAccessingSecurityScopedResource() ?? false
         defer {
             if epubAccess { epubURL.stopAccessingSecurityScopedResource() }
             if m4bAccess { m4bURL.stopAccessingSecurityScopedResource() }
-            if modelAccess { modelURL.stopAccessingSecurityScopedResource() }
+            if modelAccess { modelURL?.stopAccessingSecurityScopedResource() }
         }
 
         do {
@@ -158,14 +193,31 @@ extension AlignmentViewModel {
             )
 
             let cfg = AlignmentConfig(
-                modelFile: modelURL.path,
                 audioLoaderType: .avfoundation,
+                reportType : .score ,
                 startChapter: nil,
                 endChapter: nil,
-                granularity: .sentence,
+                granularity: .sentence
             )
+            
+            let session = {
+                switch transcriberKind {
+                    case .whisper:
+                        let modelURL = modelURL!
+                        return AlignmentSession(
+                            request: req,
+                            config: cfg,
+                            whisperConfig: WhisperConfig(modelFile: modelURL.path())
+                        )
+                    case .speechanalyzer:
+                        return AlignmentSession(
+                            request: req,
+                            config: cfg,
+                            speechAnalyzerConfig: SpeechAnalyzerConfig()
+                        )
+                }
+            }()
 
-            let session = AlignmentSession(request: req, config: cfg)
             defer { session.cleanup() }
 
             let listener = UIProgressListener(onSnapshot: { [weak self] snap in
@@ -179,23 +231,21 @@ extension AlignmentViewModel {
             //statusText = ""
 
             let result = try await StoryAligner().alignStory(session: session)
+            
+            stageLines.append(StageLine(lineId:"sep", text: "---------------------------------") )
+            stageLines.append(StageLine(lineId: "runtime", text: "Run time: \(result.report!.runtime.HHMMSS)") )
+            stageLines.append(StageLine(lineId:"score", text: "Score: \(result.report!.score.roundToCs())"))
+                              
 
             try Task.checkCancellation()
 
             let suggestedName = Self.suggestedOutputName(from: epubURL)
 
-            guard let destURL = await Self.showSavePanel(suggestedName: suggestedName) else {
-                statusText = "Canceled save."
-                isRunning = false
-                return
-            }
-
-            if FileManager.default.fileExists(atPath: destURL.path) {
-                try FileManager.default.removeItem(at: destURL)
-            }
-            try FileManager.default.copyItem(at: result.alignedEpubURL, to: destURL)
-
-            statusText = "Done."
+            let data = try Data(contentsOf: result.alignedEpubURL)
+            exportSuggestedName = suggestedName
+            exportDoc = ExportDocument(data: data)
+            isExporting = true
+            statusText = "Choose where to save…"
             isRunning = false
         } catch is CancellationError {
             statusText = "Canceled."
@@ -209,25 +259,26 @@ extension AlignmentViewModel {
 }
 
 
+
 ////////////////////////////////////////
 // MARK: Progress
 //
 struct StageLine: Equatable {
-    let stage: ProgressStage
+    let lineId:String
     let text: String
 }
 
 extension AlignmentViewModel {
     private func ingest(snapshot: ProgressSnapshot) {
         let formatter = ProgressFormatter()
-        let stageKey = snapshot.stage
-        let existingIndex = stageLines.firstIndex(where: { $0.stage == stageKey })
+        let stageKey = snapshot.stage.rawValue
+        let existingIndex = stageLines.firstIndex(where: { $0.lineId == stageKey })
         let text = formatter.detailedStageText(snapshot)
 
         if let idx = existingIndex {
-            stageLines[idx] = StageLine(stage: stageKey, text: text)
+            stageLines[idx] = StageLine(lineId: stageKey, text: text)
         } else {
-            stageLines.append(StageLine(stage: stageKey, text: text))
+            stageLines.append(StageLine(lineId: stageKey, text: text))
         }
     }
 }
@@ -294,20 +345,31 @@ extension AlignmentViewModel {
         return "\(base)_narrated.epub"
     }
 
-    private static func showSavePanel(suggestedName: String) async -> URL? {
-        await withCheckedContinuation { cont in
-            let p = NSSavePanel()
-            p.canCreateDirectories = true
-            p.isExtensionHidden = false
-            p.nameFieldStringValue = suggestedName
-            p.allowedContentTypes = [UTType(filenameExtension: "epub")!]
-            p.begin { resp in
-                guard resp == .OK else {
-                    cont.resume(returning: nil)
-                    return
-                }
-                cont.resume(returning: p.url)
-            }
+    
+    func finishExport(result: Result<URL, Error>) {
+        defer {
+            exportDoc = nil
+            isExporting = false
+        }
+        switch result {
+            case .success:
+                statusText = "Done."
+            case .failure(let err):
+                errorText = err.localizedDescription
+                statusText = "Failed."
         }
     }
 }
+
+struct ExportDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [UTType(filenameExtension: "epub") ?? .data] }
+    var data: Data
+    init(data: Data) { self.data = data }
+    init(configuration: ReadConfiguration) throws {
+        self.data = configuration.file.regularFileContents ?? Data()
+    }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
+
