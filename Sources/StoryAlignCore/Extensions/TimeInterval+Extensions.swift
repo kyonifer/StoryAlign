@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import CryptoKit
 
 public extension TimeInterval {
     var HHMMSSs:String {
@@ -78,10 +79,20 @@ public extension [Double] {
 }
 
 
+extension [Float] {
+    var sha256:String {
+        var h = SHA256()
+        self.withUnsafeBytes { h.update(data: $0) }
+        return h.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+}
+
+
 extension DispatchTime {
     func secondsSince(_ other: DispatchTime) -> TimeInterval {
         let delta = Int64(bitPattern: self.uptimeNanoseconds) - Int64(bitPattern: other.uptimeNanoseconds)
         return TimeInterval(delta) / 1_000_000_000
     }
 }
+
 

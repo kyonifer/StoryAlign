@@ -12,12 +12,13 @@ import XCTest
 
 
 struct TestConfig : Codable {
-    let modelName:String
+    let modelName:String?
     let beamSize:Int?
     let expectedSha256:String
     let granularity:String
     let startChapter:String?
     let endChapter:String?
+    let transcriberType:TranscriberType?
 }
 
 struct TestBookInfo : Codable {
@@ -43,18 +44,8 @@ extension FullBookTester {
 extension FullBookTester {
     
     func buildSession( with testConfig:TestConfig, epubURL:URL, audioURL:URL ) throws -> AlignmentSession {
-        let model =  {
-            let modelName = testConfig.modelName
-            if modelName.first == "/" {
-                return modelName
-            }
-            let home = FileManager.default.homeDirectoryForCurrentUser
-            let dir = home.appendingPathComponent(".storyalign")
-            return dir.appendingPathComponent(modelName).path()
-        }()
         
         let logger =  CliLogger(minimumLevel: .warn)
-        let progressUpdater = CliProgressUpdater(kind: .workflow)
         
         let args = StoryAlignArgs( startChapter: testConfig.startChapter, endChapter: testConfig.endChapter , positionals: [epubURL.path(), audioURL.path()] )
         let (startChapter, endChapter) = try StoryAlignChapterHelper.resolveStartAndEndIds(storyAlignArgs: args, logger: logger)
@@ -64,9 +55,31 @@ extension FullBookTester {
         let (granularity,expansion) = try StoryAlignArgs.parseGranularity(testConfig.granularity) ?? (.sentence,nil)
         
         let epubURL = args.epubURL
-        let config = AlignmentConfig(modelFile: model, audioLoaderType: audioLoaderType, reportType: .full, startChapter: startChapter, endChapter: endChapter, granularity: granularity, granularityExpansion: expansion )
+        let progressUpdater = CliProgressUpdater(kind: .workflow)
+
         let req = try AlignmentRequest(epubURL: epubURL, audioBookURLs: [audioURL])
-        let session = AlignmentSession(request: req, config: config, logger: logger)
+        
+        var concurrency = 0
+        let transcriberFactory:TranscriberFactory = {
+            if testConfig.transcriberType == .speechanalyzer {
+                concurrency = 1
+                return SpeechAnalyzerTranscriberFactory(speechAnalyzerConfig:.init(bias: .standard))
+            }
+            let model =  {
+                let modelName = testConfig.modelName!
+                if modelName.first == "/" {
+                    return modelName
+                }
+                let home = FileManager.default.homeDirectoryForCurrentUser
+                let dir = home.appendingPathComponent(".storyalign")
+                return dir.appendingPathComponent(modelName).path()
+            }()
+            return WhisperTranscriberFactory(whisperConfig: .init(modelFile: model, beamSize: testConfig.beamSize) )
+        }()
+        
+        let config = AlignmentConfig(audioLoaderType: audioLoaderType, concurrency: concurrency, reportType: .full, startChapter: startChapter, endChapter: endChapter, granularity: granularity, granularityExpansion: expansion )
+        
+        let session = AlignmentSession(request: req, config: config, logger: logger, transcriberFactory: transcriberFactory)
         
         session.addProgressListener(progressUpdater)
         return session
@@ -128,7 +141,13 @@ extension FullBookTester {
         let session = try buildSession( with: testConfig, epubURL: epubURL, audioURL:audioURL)
         let cfg = session.config
         
-        let shortModelName = testConfig.modelName.replacingOccurrences(of: ".bin", with: "").replacingOccurrences(of: "ggml-", with: "")
+        let shortModelName =  {
+            if testConfig.transcriberType == .speechanalyzer {
+                return testConfig.transcriberType!.rawValue
+            }
+            return CliProgressUpdater.modelName(for: testConfig.modelName!)
+            //testConfig.modelName!.replacingOccurrences(of: ".bin", with: "").replacingOccurrences(of: "ggml-", with: "")
+        }()
         let granSfx = (cfg.granularity == .sentence && cfg.granularityExpansion == nil) ? "" : "_\(testConfig.granularity.replacing(":", with:("-")))"
         let sfx = "_narrated_\(shortModelName)\(granSfx)"
 
@@ -143,6 +162,7 @@ extension FullBookTester {
         
         let ckSum = try runEpubStrip(alignmentResult.alignedEpubURL)
         guard ckSum.trimmed() == testConfig.expectedSha256.trimmed() else {
+            session.logger.log( .error, "Checksum mismatch for \(bookName)")
             XCTFail( "Checksum mismatch for \(bookName)" )
             return
         }

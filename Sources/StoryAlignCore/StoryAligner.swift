@@ -40,8 +40,8 @@ public struct StoryAligner {
         }
         let epub = try await EpubParser(session: session).parse(url:epubURL)
         let audioBook = try await AudioFileProcessor(session: session).process(audioURLs: session.request.audioBookURLs, epub: epub)
-        let transcriber = TranscriberFactory.transcriber(session: session)
-        let transcriptions = try await transcriber.transcribe(audioBook: audioBook, for: epub)
+        let transcriber = session.transcriberFactory.transcriber(session: session)
+        let transcriptions = try await transcriber.transcribe(epub:epub,  audioBook: audioBook )
         let alignedChapters = try await Aligner(session: session).align(ebook: epub, audioBook: audioBook, rawTranscriptions: transcriptions)
         try await EpubXmlUpdater(session: session).update(epub: epub, audioBook: audioBook, alignedChapters: alignedChapters )
 
@@ -54,7 +54,7 @@ public struct StoryAligner {
         }
 
         let reportBuilder = AlignmentReportBuilder(session: session, alignedChapters: alignedChapters, rawTranscriptions: transcriptions)
-        let rpt = try reportBuilder.buildReport( epubPath: epubURL, audioPath: session.request.audioBookURLs[0], outPath: outputURL)
+        let rpt = try reportBuilder.buildReport( session:session, epub: epub, audioBook: audioBook )
 
         return AlignmentResult(alignedEpubURL: outputURL, report: rpt)
     }

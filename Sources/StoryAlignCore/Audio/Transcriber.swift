@@ -10,9 +10,13 @@ import whisper
 
 fileprivate let fastPaceThreshold = 0.15
 
-public enum TranscriberType:Int, Codable {
+public enum TranscriberType:String, OrderedCaseIterable, Codable, Sendable {
+    
     case whisper
-    case sfspeech
+    case speechanalyzer
+    
+    public static var orderedCases: [TranscriberType] { [.whisper, .speechanalyzer] }
+
 }
 
 public struct TranscriptionToken : Codable,Sendable, Equatable,Hashable {
@@ -353,42 +357,34 @@ public struct RawTranscription:Codable, Sendable {
 }
 
 public protocol Transcriber : Sendable, AlignmentSessionProviding {
-    func transcribe( audioFile:AudioFile, fullAudioDuration:TimeInterval  ) async throws -> RawTranscription
+    var identifier:String { get }
+    var formattedConfig:String { get }
+    
+    func transcribe(epub:EpubDocument, audioFile:AudioFile) async throws -> RawTranscription
     func buildTranscription( from rawTranscription:RawTranscription ) throws -> Transcription
-    func warmupModel() async throws
+    func warmupModel( epub:EpubDocument, audioBook:AudioBook) async throws
 }
 
-public struct TranscriberFactory {
-    static public func transcriber( session:AlignmentSession ) -> Transcriber {
-        //return SfSpeechTranscriber(session: forsession )
-        
-        return WhisperTranscriber( session: session )
-    }
+
+/// Important: the transcriberFactory is owned by AlignmentSession. Don't create a cycle by cache transcribers that own sessions.
+public protocol TranscriberFactory : Sendable {
+    func transcriber( session:AlignmentSession ) -> Transcriber
 }
 
 public extension Transcriber {
-    func warmupModel() {
-        logger.log(.debug, "If the transcriber has capability to cache model, implement warmupModel so this default noop isn't reached")
-    }
-    
-    func transcribe(  audioBook:AudioBook, for epub:EpubDocument ) async throws -> [RawTranscription] {
 
-        let modelName = sessionConfig.modelFile.lastPathComponent()
-
-        try Task.checkCancellation()
-        progressTracker.updateProgress(for: .model, event: .start, item:modelName)
-        try await warmupModel()
-        progressTracker.updateProgress(for: .model, event: .end, item:modelName )
+    func transcribe( epub:EpubDocument, audioBook:AudioBook ) async throws -> [RawTranscription] {
         try Task.checkCancellation()
 
+        try await warmupModel( epub: epub, audioBook: audioBook)
+        try Task.checkCancellation()
         
-        let totalDuration = (audioBook.audioFiles.reduce(0) { $0 + $1.duration })
-        progressTracker.updateProgress(for: .transcribe,event: .start, total: totalDuration)
+        progressTracker.updateProgress(for: .transcribe,event: .start, total: audioBook.duration)
         
-        let nThreads = sessionConfig.throttle ? 1 : 0
+        let nThreads = sessionConfig.concurrency
         let rawTranscriptions = try await audioBook.audioFiles.enumerated().asyncMap(concurrency: nThreads) { (index,audioFile) in
             //logger.log(.timestamp, "Transcribing \(index+1)/\(total)" )
-            let rawTranscription = try await transcribe(audioFile: audioFile, fullAudioDuration: totalDuration) //   , context:ctx )
+            let rawTranscription = try await transcribe(epub:epub, audioFile: audioFile )
             //logger.log( .timestamp, "Complete transcription \(index+1)/\(total)" )
             return rawTranscription
         }
@@ -451,3 +447,499 @@ public extension Transcription {
     }
 }
 
+
+
+public extension Transcriber {
+    
+    func buildTranscription(from rawTranscription: RawTranscription) throws -> Transcription {
+        let hydratedSegments = rawTranscription.segments
+        let segments = mergeZeroDurationSegments(hydratedSegments)
+        
+        var rebuiltSegmentsCount = 0
+
+        let wordTimeStamps = segments.enumerated().flatMap { (segIndex,seg) in
+            let timeStamps = wordTimeStampsFrom(segment:seg, segmentIndex:segIndex, audioFile: seg.audioFile)
+            let wordTimeStamps = tokenTimelineToWordTimeline(timeStamps)
+            let spreadTimeStamps = spreadCollapsedRuns(wordTimeStamps: wordTimeStamps, segmentStart: seg.start, segmentEnd: seg.end)
+            let adjustedTimeStamps = redistributeZeroDurations(wordTimeStamps: spreadTimeStamps, segmentStartTime: seg.start, segmentEndTime: seg.end)
+            let (repairedTimeStamps,didRebuild) = fixOutOfWhackDurations(adjustedTimeStamps, segmentStart: seg.start, segmentEnd: seg.end, force: seg.needsRepair)
+
+            rebuiltSegmentsCount += didRebuild ? 1 : 0
+            if didRebuild {
+                logger.log(.debug, "Rebuilt segement \(segIndex): \(seg.text)")
+            }
+            
+            if repairedTimeStamps.hasDuplicateConsecutiveSpans()  {
+                logger.log( .debug, "Transcription has duplicate consecutive spans in word timestamps" )
+            }
+            if repairedTimeStamps.hasOverlaps  {
+                logger.log( .debug, "Transcription has overlaps word timestamps" )
+            }
+
+            return repairedTimeStamps
+        }
+            
+        if wordTimeStamps.hasOverlaps {
+            logger.log( .warn, "Transcription has overlaps in word timestamps" )
+        }
+        
+        if wordTimeStamps.hasDuplicateConsecutiveSpans()  {
+            logger.log( .warn, "Transcription has duplicate consecutive spans in word timestamps" )
+        }
+            
+        let normalizedResults = normalizeToSpelledWords(wordTimeLine:wordTimeStamps)
+        let transcriptionTxt = normalizedResults.map { $0.token }.joined()
+        
+        let indexedTimeStamps = normalizedResults.enumerated().map { ( index, timeStamp ) in
+            var nuTimeStamp = timeStamp
+            nuTimeStamp.index = index
+            return nuTimeStamp
+        }
+        
+        logger.log( .info, "Rebuilt \(rebuiltSegmentsCount) of \(segments.count) segments")
+        
+        let transcription = Transcription(transcription: transcriptionTxt, segments: segments, wordTimeline: indexedTimeStamps)
+        return transcription
+    }
+    
+    
+    func mergeZeroDurationSegments(_ segments: [TranscriptionSegment]) -> [TranscriptionSegment] {
+        var result: [TranscriptionSegment] = []
+        
+        var i = 0
+        while i < segments.count {
+            let seg = segments[i]
+            
+            if !seg.isFastPaced && seg.start != seg.end {
+                result.append(seg)
+                i += 1
+                continue
+            }
+            
+            let next = (i < segments.count-1) ? segments[i+1] : nil
+            if !result.isEmpty {
+                let prev = result.removeLast()
+                
+                let nuText = prev.text + seg.text + (next?.text ?? "")
+                let nuTokens = prev.tokens + seg.tokens + (next?.tokens ?? [])
+                let nuEnd = (next?.end ?? seg.end)
+                let nuSeg = TranscriptionSegment(text: nuText, start: prev.start, end: nuEnd, audioFile: seg.audioFile, tokens: nuTokens, needsRepair: true)
+                result.append(nuSeg)
+                i += next != nil ? 2 : 1
+                continue
+            }
+            guard let next else {
+                result.append(seg)
+                i+=1
+                continue
+            }
+            let nuText = seg.text + next.text
+            let nuTokens = seg.tokens + next.tokens
+            let nuEnd = next.end
+            let nuSeg = TranscriptionSegment(text: nuText, start: seg.start, end: nuEnd, audioFile: seg.audioFile,tokens: nuTokens, needsRepair: true)
+            result.append(nuSeg)
+            i += 2
+            continue
+        }
+        return result
+    }
+    
+    func wordTimeStampsFrom( segment:TranscriptionSegment, segmentIndex:Int, audioFile:AudioFile ) -> [WordTimeStamp] {
+        
+        let whisperTokens = segment.tokens
+        let timeStamps:[WordTimeStamp]  = whisperTokens.enumerated().map { (i,whisperToken:TranscriptionToken) -> WordTimeStamp in
+            let tokenStr = whisperToken.text
+            let dtw = whisperToken.dtw
+            let a = whisperToken.start
+            let b = whisperToken.end
+            let rawStart = min(a, b)
+            let rawEnd   = max(a, b)
+            
+            let (start,end ) = {
+                //if !sessionConfig.whisperDtw || dtw < 0 {
+                if dtw < 0 {
+                    return (rawStart, rawEnd)
+                }
+                
+                let prevInfo = i > 0 ? whisperTokens[i - 1] : nil
+                let nextInfo = i < whisperTokens.count - 1 ? whisperTokens[i + 1] : nil
+                
+                let prevAnchor = prevInfo?.dtw ?? rawStart
+                let nextAnchor = nextInfo?.dtw ?? dtw
+                
+                if rawEnd == rawStart && dtw != prevAnchor && dtw != nextAnchor {
+                    let start = (prevAnchor + dtw) / 2
+                    let end   = (dtw + nextAnchor) / 2
+                    return( start, end )
+                }
+                
+                let start = max(rawStart, min((prevAnchor + dtw)/2, rawEnd))
+                let end   = min(rawEnd,   max((dtw + nextAnchor)/2, rawStart))
+                return (start,end)
+            }()
+            
+            let timeStamp = WordTimeStamp( token: tokenStr, start: start, end: end,  audioFile: audioFile, transcriptionTokens:[whisperToken], segmentIndex: segmentIndex, tokenTypeGuess: .other , index:-1 )
+
+            return timeStamp
+        }
+        return timeStamps
+    }
+    
+    func redistributeZeroDurations(
+        wordTimeStamps: [WordTimeStamp],
+        segmentStartTime: Double,
+        segmentEndTime: Double,
+        minimumEpsilon: Double = 1e-9
+    ) -> [WordTimeStamp] {
+
+        var adjustedWordTimeStamps = wordTimeStamps
+        let totalCount = adjustedWordTimeStamps.count
+        var index = 0
+        
+        let hasZeroDur = wordTimeStamps.contains(where: { $0.end <= $0.start })
+        if !hasZeroDur {
+            return wordTimeStamps
+        }
+
+        while index < totalCount {
+            let currentStartTime = adjustedWordTimeStamps[index].start
+            let currentEndTime = adjustedWordTimeStamps[index].end
+            if currentEndTime > currentStartTime + minimumEpsilon {
+                index += 1
+                continue
+            }
+
+            var leftIndex = max(0, index - 1)
+            var rightIndex = min(totalCount - 1, index + 1)
+
+            if totalCount == 1 {
+                let newStartTime = segmentStartTime.roundToMs()
+                let newEndTime = segmentEndTime.roundToMs()
+                let adjustedTs = adjustedWordTimeStamps[0].with( start:newStartTime, end:newEndTime, isRebuilt:true)
+                adjustedWordTimeStamps[0] = adjustedTs
+                break
+            }
+
+            var leftBoundaryTime = (leftIndex > 0) ? adjustedWordTimeStamps[leftIndex - 1].end : segmentStartTime
+            var rightBoundaryTime = (rightIndex + 1 < totalCount) ? adjustedWordTimeStamps[rightIndex + 1].start : segmentEndTime
+
+            while rightBoundaryTime <= leftBoundaryTime + minimumEpsilon && (leftIndex > 0 || rightIndex + 1 < totalCount) {
+                if leftIndex > 0 {
+                    leftIndex -= 1
+                    leftBoundaryTime = (leftIndex > 0) ? adjustedWordTimeStamps[leftIndex - 1].end : segmentStartTime
+                }
+                if rightBoundaryTime <= leftBoundaryTime + minimumEpsilon, rightIndex + 1 < totalCount {
+                    rightIndex += 1
+                    rightBoundaryTime = (rightIndex + 1 < totalCount) ? adjustedWordTimeStamps[rightIndex + 1].start : segmentEndTime
+                }
+                if leftIndex == 0 && rightIndex == totalCount - 1 { break }
+            }
+
+            if rightBoundaryTime <= leftBoundaryTime + minimumEpsilon {
+                index += 1
+                continue
+            }
+
+            let windowStartTime = leftBoundaryTime
+            let windowEndTime = rightBoundaryTime
+            let windowDuration = windowEndTime - windowStartTime
+
+            let weightSum = adjustedWordTimeStamps[leftIndex...rightIndex].reduce(0.0) { $0 + Double($1.voiceLen) }
+            let useEqualWeights = weightSum <= 0.0
+            let windowTokenCount = rightIndex - leftIndex + 1
+
+
+            var cumulativeTime = 0.0
+            for k in leftIndex...rightIndex {
+                let weight = useEqualWeights ? (1.0 / Double(windowTokenCount)): Double(adjustedWordTimeStamps[k].voiceLen) / weightSum
+                let targetDuration = (k == rightIndex) ? (windowDuration - cumulativeTime) : windowDuration * weight
+                
+                let newStartTime = (windowStartTime + cumulativeTime).roundToMs()
+                cumulativeTime += targetDuration
+                let newEndTime = min(windowEndTime, windowStartTime + cumulativeTime).roundToMs()
+                
+                adjustedWordTimeStamps[k] = adjustedWordTimeStamps[k].with(start:newStartTime, end:newEndTime, isRebuilt: true/*, timeConfidence: 0.0*/ )
+            }
+
+            index = rightIndex + 1
+        }
+
+        return adjustedWordTimeStamps
+    }
+    
+    func fixOutOfWhackDurations(
+        _ stamps: [WordTimeStamp],
+        segmentStart: Double,
+        segmentEnd: Double,
+        force:Bool ,
+        tolerance: Double = 0.1
+    ) -> ( [WordTimeStamp], Bool ) {
+        
+        let segmentDuration = segmentEnd - segmentStart
+        let totalVlens = stamps.reduce(0) { $0 + $1.voiceLen }
+        
+        if segmentDuration <= 0 {
+            return (stamps, false)
+        }
+        if totalVlens <= 0 {
+            return (stamps, false)
+        }
+        if stamps.count < 2 {
+            return (stamps, false)
+        }
+        if !force && stamps.count < 5 {
+            return (stamps, false)
+        }
+        
+        let badStamps = stamps.filter {
+            //if session.granularity == .group && $0.timeConfidence > 0.04 {
+                //return false
+            //}
+            let expectedDur = Double($0.voiceLen) / Double(totalVlens) * segmentDuration
+            return abs( $0.duration - expectedDur) > tolerance
+        }
+        let badCount = badStamps.count
+        let badLimit = Int(Double(stamps.count) * 0.8)
+        if force || badCount >= badLimit {
+            var out = [WordTimeStamp]()
+            var cum = 0.0
+            for ts in stamps {
+                let dur   = Double(ts.voiceLen) / Double(totalVlens) * segmentDuration
+                let start = segmentStart + cum
+                cum += dur
+                let end   = segmentStart + cum
+                
+                let roundedStart = start.roundToMs()
+                let roundedEnd = end.roundToMs()
+
+                let newTimeStamp = ts.with(start: roundedStart, end: roundedEnd, isRebuilt: true /*, timeConfidence: 0.0*/)
+                out.append( newTimeStamp )
+            }
+            return ( out, true )
+        }
+
+        return (stamps, false)
+    }
+    
+    func spreadCollapsedRuns(
+        wordTimeStamps: [WordTimeStamp],
+        segmentStart:   Double,
+        segmentEnd:     Double
+    ) -> [WordTimeStamp] {
+        var out = [WordTimeStamp]()
+        let count = wordTimeStamps.count
+        let segmentFrames = wordTimeStamps.reduce(0) { $0 + $1.voiceLen }
+ 
+        let frameDuration = segmentFrames > 0
+            ? (segmentEnd - segmentStart) / Double(segmentFrames)
+            : 0
+
+        var i = 0
+        while i < count {
+            let s0 = wordTimeStamps[i].start
+            let e0 = wordTimeStamps[i].end
+
+            var j = i + 1
+            while j < count
+               && wordTimeStamps[j].start == s0
+               && wordTimeStamps[j].end   == e0 {
+                j += 1
+            }
+
+            let prevEnd = out.last?.end ?? segmentStart
+
+            if j - i > 1 {
+                let rawNextStart: Double = j < count ? wordTimeStamps[j].start : segmentEnd
+                //let bound = rawNextStart > prevEnd ? rawNextStart : segmentEnd
+                let bound = (j < count) ? max(prevEnd, rawNextStart) : segmentEnd
+
+                let gap = max(0, bound - prevEnd)
+                let run = wordTimeStamps[i..<j]
+                let totalF = run.reduce(0) { $0 + $1.voiceLen }
+
+                if totalF > 0 && gap > 0 {
+                    var cum = 0.0
+                    for ts in run {
+                        let w     = ts.voiceLen / totalF
+                        let start = prevEnd + cum * gap
+                        cum += Double(w)
+                        let end   = prevEnd + cum * gap
+                        let clampedEnd = min( segmentEnd, end )
+                        let roundedStart = start.roundToMs()
+                        let roundedEnd = clampedEnd.roundToMs()
+                        
+                        out.append( ts.with( start:roundedStart, end:roundedEnd, isRebuilt: true ) )
+                    }
+                }
+                else if totalF > 0 && gap == 0 && j == count {
+                    var cumDur = 0.0
+                    for ts in run {
+                        let dur   = Double( ts.voiceLen ) * frameDuration
+                        let start = prevEnd + cumDur
+                        cumDur   += dur
+                        let end   = prevEnd + cumDur
+                        let clampedEnd = min( segmentEnd, end )
+                        let roundedStart = start.roundToMs()
+                        let roundedEnd = clampedEnd.roundToMs()
+                        
+                        out.append( ts.with( start:roundedStart, end:roundedEnd, isRebuilt: true ) )
+                    }
+                }
+                else {
+                    // There's no time to alot to these so just need to leave them alone. The confidences are already 0 anyway.
+                    out.append(contentsOf: run)
+                }
+            }
+            else {
+                let ts = wordTimeStamps[i]
+                let s = max(ts.start, prevEnd).roundToMs()
+                let e = min(ts.end, segmentEnd).roundToMs()
+                out.append( ts.with( start:s, end:e ))
+            }
+
+            i = j
+        }
+
+        return out
+    }
+
+    func tokenTimelineToWordTimeline(_ tokenTimelineInput: [WordTimeStamp] ) -> [WordTimeStamp] {
+        let tokens = tokenTimelineInput
+        var groups: [[WordTimeStamp]] = []
+        for (idx, entry) in tokens.enumerated() {
+            let text = entry.token
+            let prevText = idx > 0 ? tokens[idx - 1].token : nil
+            if groups.isEmpty || text.isEmpty || startsWithSeparatorCharacter(text) || (prevText.map(endsWithSeparatorCharacter) ?? false) {
+                let concatSeparatedNumber:Bool = {
+                    let numberSeparator = ","
+                    guard let prevText else {
+                        return false
+                    }
+                    if !prevText.hasSuffix(numberSeparator) && !text.hasPrefix(numberSeparator) {
+                        return false
+                    }
+                    if prevText.hasSuffix(numberSeparator) && text.hasPrefix(numberSeparator) {
+                        return false
+                    }
+                    if prevText.endsWithWhiteSpace {
+                        return false
+                    }
+                    if text.startsWithWhiteSpace {
+                        return false
+                    }
+                    if text.hasPrefix(numberSeparator) {
+                        if prevText.trimmed().allSatisfy( { String($0) == numberSeparator || $0.isDigit } ) {
+                            return true
+                        }
+                        return false
+                    }
+                    
+                    if prevText.hasSuffix(numberSeparator) {
+                        if text.trimmed().allSatisfy( { String($0) == numberSeparator || $0.isDigit } ) {
+                            return true
+                        }
+                        return false
+                    }
+                    
+                    return false
+                }()
+                
+                if !concatSeparatedNumber {
+                    groups.append([entry])
+                    continue
+                }
+            }
+            groups[groups.count - 1].append(entry)
+        }
+        
+        var result: [WordTimeStamp] = []
+        for group in groups {
+            guard let first = group.first else { continue }
+            
+            let mergedBase = group.dropFirst().reduce(first) { acc, ts in
+                acc.merged(with: ts)
+            }
+            
+            if mergedBase.token.isEmpty { continue }
+            
+            let tokenTypeGuess: TokenTypeGuess = {
+                if mergedBase.token.isAllWhiteSpaceOrPunct {
+                    return .whiteSpaceAndPunct
+                }
+                let trimmedGrp = mergedBase.token.trimmed()
+                if trimmedGrp.last! == "." {
+                    return .sentenceEnd
+                }
+                if trimmedGrp.first!.isUppercase {
+                    return .sentenceBegin
+                }
+                return .other
+            }()
+            
+            let entry = mergedBase.with(
+                tokenTypeGuess: tokenTypeGuess
+            )
+            result.append(entry)
+        }
+        return result
+    }
+
+    func isSeparatorCharacter(_ char: Character) -> Bool {
+        let nonSeparatingPunctuation: Set<Character> = ["'", "-", ".","%", "·", "•"]
+        //let nonSeparatingPunctuation: Set<Character> = ["'", "-", ".", "·", "•","\""]
+        if nonSeparatingPunctuation.contains(char) { return false }
+        return char.isWhitespace || char.isPunctuation
+    }
+    func startsWithSeparatorCharacter(_ text: String) -> Bool {
+        if text.prefix(2) == "--" {
+            return true
+        }
+        guard let first = text.first else { return false }
+        return isSeparatorCharacter(first)
+    }
+    func endsWithSeparatorCharacter(_ text: String) -> Bool {
+        if text.suffix(2) == "--" {
+            return true
+        }
+        guard let last = text.last else { return false }
+        return isSeparatorCharacter(last)
+    }
+    
+    func ignoreSpecialToken(_ token:String ) -> Bool {
+        let fullTokensToIgnore = ["<unk>", "[_EOS_]", "[_SOS_]", "[_EOT_]", "[_SOT_]", "[_TRANSLATE_]", "[_TRANSCRIBE_]",  "[_SOLM_]", "[_PREV_]" , "[_NOSP_]", "[_NOT_]" ]
+        
+        if fullTokensToIgnore.contains(token) {
+            return true
+        }
+        
+        let tokenPrefixesToIgnore: [String] = [ "[_TT_", "[_LANG_", "[_extra_token_" ]
+        for pfx in tokenPrefixesToIgnore {
+            if token.starts(with: pfx) {
+                return true
+            }
+        }
+        
+        if token.starts(with: "[_") {
+            logger.log(.debug, "Unkown special token \(token)" )
+            return true
+        }
+        
+        return false
+    }
+    
+    func normalizeToSpelledWords( wordTimeLine: [WordTimeStamp]) -> [WordTimeStamp] {
+        let normalizer = WordNormalizer()
+        var offsetDelta = 0
+        return wordTimeLine.map { wordTimeStamp in
+            if wordTimeStamp.tokenTypeGuess == .whiteSpaceAndPunct {
+                return wordTimeStamp
+            }
+            let startOffset = wordTimeStamp.startOffset >= 0 ? wordTimeStamp.startOffset + offsetDelta : -1
+            let endOffset = wordTimeStamp.endOffset >= 0 ? wordTimeStamp.endOffset + offsetDelta : -1
+            let (normalizedWord, delta) = normalizer.normalizedWord(wordTimeStamp.token)
+            offsetDelta += delta
+            
+            return wordTimeStamp.with(token: normalizedWord, startOffset: startOffset, endOffset: endOffset, )
+        }
+    }
+}

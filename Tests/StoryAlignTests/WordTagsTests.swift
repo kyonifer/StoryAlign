@@ -10,7 +10,7 @@ import XCTest
 import SwiftSoup
 
 class WordTagsTests: XCTestCase {
-    let session = try! buildTestSession(cfg: .init(modelFile: "", granularity: .word ))
+    let session = try! buildTestSession(cfg: .init( granularity: .word ))
     var tagger:XHTMLTagger { XHTMLTagger(session: session) }
     
     func testTagWordsWithItalic2() throws {

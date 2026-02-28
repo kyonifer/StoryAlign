@@ -17,8 +17,9 @@ func buildTestSession(cfg:AlignmentConfig? = nil) throws -> AlignmentSession {
     let epubUrl = URL(filePath: "")
     let audioUrl = URL(filePath: "")
     let request = try AlignmentRequest(epubURL: epubUrl, audioBookURLs: [audioUrl])
-    let cfg = cfg ?? AlignmentConfig(modelFile: "", audioLoaderType: .avfoundation,  reportType: .full)
-    return AlignmentSession(request: request, config: cfg,logger: TestsLogger())
+    let cfg = cfg ?? AlignmentConfig(audioLoaderType: .avfoundation,  reportType: .full)
+    let transcriberFactory = WhisperTranscriberFactory(whisperConfig:.init(modelFile: ""))
+    return AlignmentSession(request: request, config: cfg,logger: TestsLogger(), transcriberFactory: transcriberFactory)
 }
 
 

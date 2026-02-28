@@ -1,0 +1,271 @@
+//
+// SpeechAnalyzerTranscriber
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Rich Waters
+//
+//  Created by Rich Waters on 2/18/26.
+//
+
+import Foundation
+import Speech
+
+
+public enum SpeechAnalyzerBias: String, Codable, OrderedCaseIterable,Sendable {
+    case fast
+    case standard
+    
+    public static let orderedCases: [SpeechAnalyzerBias] = [.fast, .standard ]
+}
+
+///   - bias: bias transcription towards speed vs. accuracy
+///   - localeId: language tag or locale identifier for transcription
+///   
+public struct SpeechAnalyzerConfig :  Sendable {
+    public let bias:SpeechAnalyzerBias
+    public let localeId:String?
+    
+    public init(bias: SpeechAnalyzerBias = .fast, localeId: String? = nil ) {
+        self.bias = bias
+        self.localeId = localeId
+    }
+}
+
+
+public struct SpeechAnalyzerTranscriberFactory : TranscriberFactory {
+    let speechAnalyzerConfig:SpeechAnalyzerConfig
+    public init(speechAnalyzerConfig: SpeechAnalyzerConfig) {
+        self.speechAnalyzerConfig = speechAnalyzerConfig
+    }
+    
+    public func transcriber( session:AlignmentSession ) -> Transcriber {
+        return SpeechAnalyzerTranscriber(session: session, config: speechAnalyzerConfig)
+    }
+}
+
+
+/// transcriber that uses Apple's SpeechAnalyzer framework
+///
+public struct SpeechAnalyzerTranscriber : AlignmentSessionProviding, Transcriber {
+    public let session:AlignmentSession
+
+    public let identifier = TranscriberType.speechanalyzer.rawValue
+    public let config:SpeechAnalyzerConfig
+    public var formattedConfig: String {
+        return "{ bias: \(config.bias), localeId: \(config.localeId ?? "") ) }"
+     }
+    
+    public static func normalizedLocaleId(_ localeId:String) -> String {
+        localeId.replacing("-", with: "_" )
+    }
+    
+    
+    public func transcribe(epub:EpubDocument, audioFile: AudioFile) async throws -> RawTranscription {
+        
+        let audioLoader = AudioLoaderFactory.audioLoader(for: session )
+
+        logger.log(.debug, "\nBeginning decode of \(audioFile.filePath.lastPathComponent)" )
+        let pcmSamples = try await audioLoader.decode(from: audioFile.filePath)
+        logger.log( .debug, "Decode completed -- \(pcmSamples.count) samples")
+        
+        let transcriber = try await buildTranscriber(for:epub)
+
+        let analyzer = SpeechAnalyzer(modules: [transcriber])
+
+        let analyzerFormat = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber])?.commonFormat ?? .pcmFormatInt16
+        let (stream, cont) = AsyncStream<AnalyzerInput>.makeStream()
+        try await analyzer.start(inputSequence: stream)
+        
+        let resultsTask = Task<[TranscriptionSegment], Error> {
+            var rawSegments: [TranscriptionSegment] = []
+
+            for try await result in transcriber.results {
+                try Task.checkCancellation()
+
+                guard result.isFinal else {
+                    continue
+                }
+                
+                let tokens = transcriptionTokens(from: result.text)
+                let start = result.range.start.seconds
+                let end = start + result.range.duration.seconds
+                let text = String(result.text.characters)
+                let segment = TranscriptionSegment(text: text, start: start, end: end, audioFile: audioFile, tokens: tokens)
+                
+                progressTracker.updateProgress(for: .transcribe, event:.update, increment: segment.duration)
+                
+                rawSegments.append(segment)
+            }
+            return rawSegments
+        }
+
+        do {
+            try await withTaskCancellationHandler {
+            
+                let frameSize = 8192 * AudioLoaderPCM.channels
+                var i = 0
+                
+                while i < pcmSamples.count {
+                    try Task.checkCancellation()
+                    
+                    let end = min(i + frameSize, pcmSamples.count)
+                    let frame = Array(pcmSamples[i..<end])
+                    let buf = try pcmBufferFromMonoFloat32(frame, commonFormat: analyzerFormat)
+                    cont.yield(AnalyzerInput(buffer: buf))
+                    
+                    i = end
+                }
+                cont.finish()
+                try await analyzer.finalizeAndFinishThroughEndOfInput()
+                _ = try await resultsTask.value
+            }
+            onCancel: {
+                cont.finish()
+                Task { await analyzer.cancelAndFinishNow() }
+                resultsTask.cancel()
+            }
+        } catch {
+            cont.finish()
+            await analyzer.cancelAndFinishNow()
+            resultsTask.cancel()
+            throw error
+        }
+        
+        try Task.checkCancellation()
+
+        let rawSegments = try await resultsTask.value
+        
+        let segStr = rawSegments.map { "\($0.start) to \($0.end): \($0.text)" }.joined(separator: "\n")
+        logger.log(.debug, "Segments: \(segStr)" )
+        
+        return RawTranscription(segments: rawSegments)
+    }
+
+    public func warmupModel( epub:EpubDocument, audioBook:AudioBook ) async throws {
+        let locale = try await locale(for: epub)
+        progressTracker.updateProgress(for: .model, event: .start, item:locale.identifier)
+
+        _ = try await buildTranscriber(for:epub)
+        if let lang = epub.metaInfo.language {
+            let normalizedLocaleId = Self.normalizedLocaleId(locale.identifier)
+            let normalizedLang = Self.normalizedLocaleId(lang)
+            if normalizedLocaleId.lowercased().starts(with: normalizedLang.lowercased()) == false {
+                logger.log( .warn, "Possible mismatch between epub language:\(lang) and speechanalyzer locale: \(locale.identifier).")
+            }
+        }
+        
+        progressTracker.updateProgress(for: .model, event: .end, item:locale.identifier )
+    }
+}
+
+
+extension SpeechAnalyzerTranscriber {
+    func buildTranscriber( for epub:EpubDocument ) async throws -> SpeechTranscriber {
+        let locale = try await locale(for: epub)
+
+        let reportingOptions:Set<SpeechTranscriber.ReportingOption> = config.bias == .fast ? [.fastResults] : []
+        
+        let transcriber = SpeechTranscriber(
+            locale: locale,
+            transcriptionOptions: [],
+            reportingOptions: reportingOptions,
+            attributeOptions: [.audioTimeRange]
+        )
+        if let installationRequest = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
+            try await installationRequest.downloadAndInstall()
+        }
+        
+        return transcriber
+    }
+    
+    func locale( for epub:EpubDocument ) async throws -> Locale {
+        if let localeId = config.localeId {
+            let locale = Locale(identifier: localeId)
+            if await SpeechTranscriber.supportedLocale(equivalentTo: locale) != nil {
+                return locale
+            }
+            let normalizedLocale =  Locale(identifier:Self.normalizedLocaleId(localeId))
+            if await SpeechTranscriber.supportedLocale(equivalentTo: normalizedLocale) != nil {
+                return normalizedLocale
+            }
+            logger.log( .warn,  "Locale \(localeId) not supported. Trying current locale.")
+        }
+        
+        if let bookLang = epub.metaInfo.language {
+            for lang in Locale.preferredLanguages {
+                if lang.starts(with: bookLang) {
+                    if let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: lang)) {
+                        return locale
+                    }
+                }
+            }
+        }
+        if let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale.current) {
+            return locale
+        }
+        logger.log( .warn,  "No suitable locale found. Defaulting to en_US.")
+        return Locale(identifier: "en_US")
+    }
+    
+    func transcriptionTokens( from attributed: AttributedString) -> [TranscriptionToken] {
+        let tokens:[TranscriptionToken] = attributed.runs.compactMap { run in
+            let slice = attributed[run.range]
+            let text = String(slice.characters)
+            let start = run.audioTimeRange?.start.seconds ?? 0.0
+            let end = run.audioTimeRange?.end.seconds ?? 0.0
+            let confidence = run.transcriptionConfidence ?? 0.0
+            let token = TranscriptionToken(text: text, start: start, end: end, voiceLen: -1, dtw: -1, timeConfidence:confidence, textConfidence: confidence)
+            
+            return token
+        }
+
+        return tokens
+    }
+    
+    func pcmBufferFromMonoFloat32(_ samples: [Float] , commonFormat:AVAudioCommonFormat ) throws -> AVAudioPCMBuffer {
+        
+        let outFormat:AVAudioCommonFormat = (commonFormat == .otherFormat || commonFormat == .pcmFormatFloat64) ? .pcmFormatInt16 : commonFormat
+        
+        guard let fmt = AVAudioFormat(
+            commonFormat:outFormat,
+            sampleRate:  AudioLoaderPCM.sampleRate,
+            channels: UInt32(AudioLoaderPCM.channels),
+            interleaved: false) else {
+            throw( StoryAlignError("Error creating input buffer for pcm samples") )
+        }
+        let frameCount = AVAudioFrameCount(samples.count)
+        let buf = AVAudioPCMBuffer(pcmFormat: fmt, frameCapacity: frameCount)!
+        buf.frameLength = frameCount
+        
+        if outFormat == .pcmFormatFloat32 {
+            _ = samples.withUnsafeBufferPointer { src in
+                memcpy(buf.floatChannelData![0], src.baseAddress!, samples.count * MemoryLayout<Float>.size)
+            }
+            return buf
+        }
+        
+        if outFormat == .pcmFormatInt32 {
+            let dst = buf.int32ChannelData![0]
+            var i = 0
+            while i < samples.count {
+                var x = samples[i]
+                if x > 1 { x = 1 }
+                if x < -1 { x = -1 }
+                dst[i] = Int32((x * Float(Int32.max)).rounded())
+                i += 1
+            }
+            return buf
+        }
+        
+        let dst = buf.int16ChannelData![0]
+        var i = 0
+        while i < samples.count {
+            var x = samples[i]
+            if x > 1 { x = 1 }
+            if x < -1 { x = -1 }
+            dst[i] = Int16((x * Float(Int16.max)).rounded())
+            i += 1
+        }
+
+        return buf
+    }
+}

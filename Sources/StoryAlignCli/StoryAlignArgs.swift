@@ -11,21 +11,33 @@ import StoryAlignCore
 struct StoryAlignArgs: CliArgs {
     var outfile: String?
     var logLevel: LogLevel?
-    var noProgress: Bool?
-    var whisperModel: String?
-    var whisperBeamSize: Int?
-    var whisperDtw: Bool?
     var audioLoader: AudioLoaderType?
     var sessionDir: String?
     var runStage: ProcessingStage?
-    var throttle:Bool?
     var reportType:ReportType?
     var startChapter:String?
     var endChapter:String?
-    //var granularity:Granularity?
     var granularity:String?
     var listChapters:Bool?
     var progressKind:ProgressKind?
+    var transcriber:TranscriberType?
+    var concurrency:Int?
+    
+    /// Whisper options
+    var whisperModel: String?
+    var whisperBeamSize: Int?
+    var whisperDtw: Bool?
+    
+    /// SpeechAnalyzer Options
+    var speechAnalyzerBias:SpeechAnalyzerBias?
+    var speechAnalyzerLocaleId:String?
+
+    /// Deprecated Options
+    var noProgress: Bool?
+    var throttle:Bool?
+    //////
+    
+    
     var positionals: [String]?
     
     var ebook: String {
@@ -38,10 +50,6 @@ struct StoryAlignArgs: CliArgs {
     enum CodingKeys: String, CodingKey, CaseIterable {
         case outfile
         case logLevel = "log-level"
-        case noProgress = "no-progress"
-        case whisperModel = "whisper-model"
-        case whisperBeamSize = "whisper-beam-size"
-        case whisperDtw = "whisper-dtw"
         case audioLoader = "audio-loader"
         case sessionDir = "session-dir"
         case runStage = "stage"
@@ -49,11 +57,24 @@ struct StoryAlignArgs: CliArgs {
         case startChapter = "start-chapter"
         case endChapter = "end-chapter"
         case granularity
-        //case highlight
-        case throttle
         case listChapters = "list-chapters"
         case progressKind = "progress"
+        case transcriber
+        case concurrency
         
+        /// Whisper options
+        case whisperModel = "whisper-model"
+        case whisperBeamSize = "whisper-beam-size"
+        case whisperDtw = "whisper-dtw"
+        
+        /// Speech Analyzer options
+        case speechAnalyzerBias = "speechanalyzer-bias"
+        case speechAnalyzerLocaleId = "speechanalyzer-locale"
+
+
+        /// Deprecated options
+        case throttle
+        case noProgress = "no-progress"
         //'positionals' left out of CodingKeys so it will never be filled in by JSON decoder
     }
 
