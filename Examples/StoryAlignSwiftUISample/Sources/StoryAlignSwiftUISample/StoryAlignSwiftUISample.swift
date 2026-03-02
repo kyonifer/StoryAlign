@@ -194,6 +194,7 @@ extension AlignmentViewModel {
 
             let cfg = AlignmentConfig(
                 audioLoaderType: .avfoundation,
+                concurrency: transcriberKind == .speechanalyzer ? 0 : 4,
                 reportType : .score ,
                 startChapter: nil,
                 endChapter: nil,
@@ -201,18 +202,21 @@ extension AlignmentViewModel {
             )
             
             let session = {
+                let logger = StderrLogger()
                 switch transcriberKind {
                     case .whisper:
                         let modelURL = modelURL!
                         return AlignmentSession(
                             request: req,
                             config: cfg,
+                            logger: logger,
                             whisperConfig: WhisperConfig(modelFile: modelURL.path())
                         )
                     case .speechanalyzer:
                         return AlignmentSession(
                             request: req,
                             config: cfg,
+                            logger: logger,
                             speechAnalyzerConfig: SpeechAnalyzerConfig()
                         )
                 }
