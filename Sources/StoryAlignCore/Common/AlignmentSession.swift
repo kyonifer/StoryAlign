@@ -19,7 +19,9 @@ public final class AlignmentSession : Sendable {
     public let config: AlignmentConfig
     public let logger: Logger
     public let transcriberFactory:TranscriberFactory
-    let progressTracker: ProgressTracker
+    public let transcriptionStore:TranscriptionStore?
+    
+    internal let progressTracker: ProgressTracker
 
     
     /// Create a new session.
@@ -27,14 +29,17 @@ public final class AlignmentSession : Sendable {
     /// - Parameters:
     ///   - request: Input URLs and session directory info.
     ///   - config: Configuration knobs for the run.
-    ///   - logger: Logger used for warnings/errors and any debug output.
+    ///   - logger: Logger used for warnings/errors and any debug output. Use StderrLogger() for simple logging
+    ///   - transcriberFactory: Provide transcriber instances. (usually WhisperTranscriberFactory or SpeechAnalyzerTranscriberFactory)
+    ///   - transcriptionStore: Optional hook for caching/storing transcriptions for later reuse.
     ///
-    public init(request: AlignmentRequest, config: AlignmentConfig, logger: Logger = NullLogger(), transcriberFactory:TranscriberFactory ) {
+    public init(request: AlignmentRequest, config: AlignmentConfig, logger: Logger = NullLogger(), transcriberFactory:TranscriberFactory, transcriptionStore:TranscriptionStore? = nil ) {
         self.request = request
         self.config = config
         self.logger = logger
         self.progressTracker = Self.buildProgressTracker(config: config, logger: logger)
         self.transcriberFactory = transcriberFactory
+        self.transcriptionStore = transcriptionStore
     }
 
     /// Finish progress tracking and remove the session directory if this session created it.
@@ -52,10 +57,12 @@ public final class AlignmentSession : Sendable {
         try? FileManager.default.removeItem(at: request.sessionDir)
     }
     
+    /// Convenience initializer that for using a Whisper transcriber.
     public convenience init(request: AlignmentRequest, config: AlignmentConfig, logger: Logger = NullLogger(), whisperConfig:WhisperConfig ) {
         self.init(request: request, config: config, logger: logger, transcriberFactory: WhisperTranscriberFactory(whisperConfig: whisperConfig) )
     }
     
+    /// Convenience initializer for using Apple's SpeechTranscriber for transcription.
     public convenience init(request: AlignmentRequest, config: AlignmentConfig, logger: Logger = NullLogger(), speechAnalyzerConfig:SpeechAnalyzerConfig ) {
         self.init(request: request, config: config, logger: logger, transcriberFactory: SpeechAnalyzerTranscriberFactory(speechAnalyzerConfig: speechAnalyzerConfig))
     }
@@ -151,21 +158,14 @@ public struct AlignmentRequest : Sendable {
 ///
 ///
 public struct AlignmentConfig : Sendable,Codable {
-    //public let modelFile:String
     public let audioLoaderType:AudioLoaderType
     public let concurrency:Int
     public let contributors:[String]
-    //public let whisperBeamSize:Int
-    //public let whisperDtw:Bool
     public let reportType:ReportType
     public let startManifestItemId:String?
     public let endManifestItemId:String?
     public let granularity:Granularity
     public let granularityExpansion:GranularityExpansion?
-    //public let transcriberType:TranscriberType
-    //public let speechAnalyzerBias:SpeechAnalyzerBias
-    //public let speechAnalyzerLocaleId:String?
-
     
     /// Create a config.
     ///
@@ -173,16 +173,11 @@ public struct AlignmentConfig : Sendable,Codable {
     ///   - modelFile: Whisper model `.bin` file.
     ///   - audioLoaderType: Audio backend (defaults to Apple frameworks).
     ///   - concurrency: # concurrent tasks when transcribing, aligning, ... Defaults to processor count
-    ///   - whisperBeamSize: Beam size override. If nil, a default is chosen based on the model name.
-    ///   - whisperDtw: Enable DTW (experimental, defaults to false).
     ///   - reportType: Whether to produce an alignment report and level of detail therein (defaults to `.none`).
     ///   - startChapter: Optional start chapter (manifest item id). -- can improve performance & resuls
     ///   - endChapter: Optional end chapter (manifest item id). -- can improve performance & resuls
     ///   - granularity: Highlight granularity (defaults to sentence).
     ///   - granularityExpansion: use nested tags to expand active text rather than replace it
-    ///   - trancriberType: selected transcriber implementor
-    ///   - speechAnalyzerBias: bias transcription towards speed vs. accuracy
-    ///   - speechAnalyzerLocaleId: bcp 47 language tag for transcription
     ///   - extraContributors: Additional contributor strings for produced epub.
     ///
     public init(
@@ -193,7 +188,6 @@ public struct AlignmentConfig : Sendable,Codable {
         endChapter:String? = nil,
         granularity:Granularity = .sentence,
         granularityExpansion:GranularityExpansion? = nil,
-        transcriberType:TranscriberType = .whisper,
         extraContributors:[String] = [],
     ) {
         self.audioLoaderType = audioLoaderType

@@ -101,7 +101,15 @@ struct StoryAlignMain {
             extraContributors: ["\(toolName) v\(version.shortVersionStr)"]
         )
         let transcriberFactory = try buildTranscriberFactory(storyAlignArgs: storyAlignArgs)
-        let session = AlignmentSession(request: req, config: cfg, logger: logger, transcriberFactory: transcriberFactory)
+        
+        let transcriptionStore:CliTranscriptionStore? = try {
+            guard let storePath = storyAlignArgs.transcriptionCacheDir else {
+                return nil
+            }
+            return try CliTranscriptionStore( rootStoragePath: storePath, epubURL: storyAlignArgs.epubURL, alignmentConfig: cfg, transcriberFactory:transcriberFactory )
+        }()
+        
+        let session = AlignmentSession(request: req, config: cfg, logger: logger, transcriberFactory: transcriberFactory, transcriptionStore: transcriptionStore)
         defer {
             session.cleanup()
         }
@@ -245,6 +253,15 @@ extension StoryAlignMain {
                 try fileMgr.createDirectory(at: dirUrl, withIntermediateDirectories: true)
             }
         }
+        if let transcriptionStoreDir = cli.transcriptionCacheDir {
+            if !fileMgr.fileExists(atPath: transcriptionStoreDir) {
+                if !getYesNoResponse(prompt: "Transcription storage directory '\(transcriptionStoreDir)' doesn't exist. Create it (Y/N)?") {
+                    throw CliError("Transcription storage directory '\(transcriptionStoreDir)' doesn't exist and creation was not confirmed.")
+                }
+                let dirUrl = URL(fileURLWithPath: transcriptionStoreDir)
+                try fileMgr.createDirectory(at: dirUrl, withIntermediateDirectories: true)
+            }
+        }
         
         
         if cli.transcriber == .speechanalyzer {
@@ -253,6 +270,24 @@ extension StoryAlignMain {
                 if !supportedLocales.contains(localeId) && !supportedLocales.contains(SpeechAnalyzerTranscriber.normalizedLocaleId(localeId)) {
                     throw CliError( "Locale: '\(localeId)' not supported on this device. Supported locales are: \(supportedLocales.joined(separator: ", ")).")
                 }
+            }
+            
+            if cli.whisperDtw != nil {
+                throw CliError( "The --whisper-dtw option is incompatible with the 'speechanalyzer' transcriber" )
+            }
+            if cli.whisperModel != nil {
+                throw CliError( "The --whisper-model option is incompatible with the 'speechanalyzer' transcriber" )
+            }
+            if cli.whisperBeamSize != nil {
+                throw CliError( "The --whisper-beam-size option is incompatible with the 'speechanalyzer' transcriber" )
+            }
+        }
+        else {
+            if cli.speechAnalyzerBias != nil {
+                throw CliError( "The --speechanalyzer-bias option is incompatible with the 'whisper' transcriber" )
+            }
+            if cli.speechAnalyzerLocaleId != nil {
+                throw CliError( "The --speechanalyzer-locale option is incompatible with the 'whisper' transcriber" )
             }
         }
     }

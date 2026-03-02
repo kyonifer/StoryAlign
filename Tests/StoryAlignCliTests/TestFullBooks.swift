@@ -79,7 +79,10 @@ extension FullBookTester {
         
         let config = AlignmentConfig(audioLoaderType: audioLoaderType, concurrency: concurrency, reportType: .full, startChapter: startChapter, endChapter: endChapter, granularity: granularity, granularityExpansion: expansion )
         
-        let session = AlignmentSession(request: req, config: config, logger: logger, transcriberFactory: transcriberFactory)
+        //let transcriptionStore = try CliTranscriptionStore(rootStoragePath: "/Users/raw/.storyalign/transcriptions", epubURL: epubURL, alignmentConfig: config, transcriberFactory: transcriberFactory)
+        let transcriptionStore:TranscriptionStore? = nil
+        
+        let session = AlignmentSession(request: req, config: config, logger: logger, transcriberFactory: transcriberFactory, transcriptionStore: transcriptionStore)
         
         session.addProgressListener(progressUpdater)
         return session

@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import CryptoKit
 
 
 public extension String {
@@ -307,9 +308,29 @@ public extension String {
     }
 }
 
+public extension String {
+    var sha256:String {
+        let digest = SHA256.hash(data: Data(self.utf8))
+        return digest.map { String(format: "%02x", $0) }.joined()
+    }
+}
+
 
 extension Character {
     var isDigit:Bool {
         return ("0"..."9").contains(self)
+    }
+}
+
+
+extension [String:String] {
+    var stringRepr:String {
+        self.sorted(by: { $0.key < $1.key })
+        .map { "\($0.key)=\($0.value)" }
+        .joined(separator: "\n")
+    }
+    
+    var sha256:String {
+        stringRepr.sha256
     }
 }

@@ -42,7 +42,7 @@ location in your PATH or run it in place.
 storyalign \<ebook\> \<audio-file\> \[\<audio-file\> ...\]
 
 ### Full:
-storyalign \[--outfile=\<file\>\] \[--granularity=(sentence|phrase|segment|group|word)\[:\[\<expansion\>\]\]\] \[--audio-loader=(avfoundation|ffmpeg)\] \[--transcriber=(whisper|speechanalyzer) \[--log-level=(debug|info|timestamp|warn|error)\] \[--progress=(none|detailed|workflow|time)\] \[--concurrency=\<number\>\] \[--start-chapter=\<chapter (name|id)\>\] \[--end-chapter=\<chapter (name|id)\>\] \[--report=(none|score|stats|full|json)\] \[--session-dir=\<directory\>\] \[--stage=(epub|audio|transcribe|align|xml|export|report|all)\] \[--help\] \[--version\] \[--help-md\] \<ebook\> \<audio-file\> \[\<audio-file\> ...\]
+storyalign \[--outfile=\<file\>\] \[--granularity=(sentence|phrase|segment|group|word)\[:\[\<expansion\>\]\]\] \[--audio-loader=(avfoundation|ffmpeg)\] \[--transcriber=(whisper|speechanalyzer)\] \[--transcription-cache=\<directory\>\] \[--log-level=(debug|info|timestamp|warn|error)\] \[--progress=(none|detailed|workflow|time)\] \[--concurrency=\<number\>\] \[--start-chapter=\<chapter (name|id)\>\] \[--end-chapter=\<chapter (name|id)\>\] \[--report=(none|score|stats|full|json)\] \[--session-dir=\<directory\>\] \[--stage=(epub|audio|transcribe|align|xml|export|report|all)\] \[--help\] \[--version\] \[--help-md\] \<ebook\> \<audio-file\> \[\<audio-file\> ...\]
 
 Whisper Options:
 \[--whisper-model=\<file\>\] \[--whisper-beam-size=\<number\>\] \[--whisper-dtw\]
@@ -106,6 +106,13 @@ Chooses the transcription engine that converts the audio to text. The
 default is 'whisper', which uses the open source whisper.cpp library.
 The 'speechanalyzer' option uses Apple's built-in SpeechAnalyzer
 framework to transcribe the audio.
+
+**--transcription-cache**=\<directory\>  
+Enables on-disk caching of transcriptions and sets the directory in
+which they should be stored. This is useful when aligning the same book
+multiple times in order to try out different alignment settings (e.g.
+granularity). Setting this option will speed up subsequent alignments on
+the same book considerably.
 
 **--log-level**=(debug|info|timestamp|warn|error)  
 Set the level of logging output. Defaults to 'warn'. Set to 'error' to

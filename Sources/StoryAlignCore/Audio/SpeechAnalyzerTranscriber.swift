@@ -20,7 +20,7 @@ public enum SpeechAnalyzerBias: String, Codable, OrderedCaseIterable,Sendable {
 ///   - bias: bias transcription towards speed vs. accuracy
 ///   - localeId: language tag or locale identifier for transcription
 ///   
-public struct SpeechAnalyzerConfig :  Sendable {
+public struct SpeechAnalyzerConfig :  TranscriberConfig {
     public let bias:SpeechAnalyzerBias
     public let localeId:String?
     
@@ -28,45 +28,49 @@ public struct SpeechAnalyzerConfig :  Sendable {
         self.bias = bias
         self.localeId = localeId
     }
+    
+    public var sha256:String {
+        [
+            "bias" : bias.rawValue,
+            "localeId" : localeId ?? ""
+        ].sha256
+    }
+    
+    public var formattedConfig: String {
+        return "{ bias: \(bias), localeId: \(localeId ?? "") ) }"
+    }
 }
 
 
 public struct SpeechAnalyzerTranscriberFactory : TranscriberFactory {
-    let speechAnalyzerConfig:SpeechAnalyzerConfig
+    public let speechAnalyzerConfig:SpeechAnalyzerConfig
     public init(speechAnalyzerConfig: SpeechAnalyzerConfig) {
         self.speechAnalyzerConfig = speechAnalyzerConfig
     }
     
     public func transcriber( session:AlignmentSession ) -> Transcriber {
-        return SpeechAnalyzerTranscriber(session: session, config: speechAnalyzerConfig)
+        return SpeechAnalyzerTranscriber(session: session, speechAnalyzerConfig: speechAnalyzerConfig)
     }
 }
+
 
 
 /// transcriber that uses Apple's SpeechAnalyzer framework
 ///
 public struct SpeechAnalyzerTranscriber : AlignmentSessionProviding, Transcriber {
     public let session:AlignmentSession
-
     public let identifier = TranscriberType.speechanalyzer.rawValue
-    public let config:SpeechAnalyzerConfig
-    public var formattedConfig: String {
-        return "{ bias: \(config.bias), localeId: \(config.localeId ?? "") ) }"
-     }
+    public var config:TranscriberConfig { speechAnalyzerConfig }
+    public let speechAnalyzerConfig:SpeechAnalyzerConfig
     
     public static func normalizedLocaleId(_ localeId:String) -> String {
         localeId.replacing("-", with: "_" )
     }
     
     
-    public func transcribe(epub:EpubDocument, audioFile: AudioFile) async throws -> RawTranscription {
-        
-        let audioLoader = AudioLoaderFactory.audioLoader(for: session )
 
-        logger.log(.debug, "\nBeginning decode of \(audioFile.filePath.lastPathComponent)" )
-        let pcmSamples = try await audioLoader.decode(from: audioFile.filePath)
-        logger.log( .debug, "Decode completed -- \(pcmSamples.count) samples")
-        
+    
+    public func transcribe( epub:EpubDocument, audioFile:AudioFile, pcmSamples:[Float32] ) async throws -> RawTranscription {
         let transcriber = try await buildTranscriber(for:epub)
 
         let analyzer = SpeechAnalyzer(modules: [transcriber])
@@ -137,8 +141,11 @@ public struct SpeechAnalyzerTranscriber : AlignmentSessionProviding, Transcriber
         let segStr = rawSegments.map { "\($0.start) to \($0.end): \($0.text)" }.joined(separator: "\n")
         logger.log(.debug, "Segments: \(segStr)" )
         
-        return RawTranscription(segments: rawSegments)
+        let rawTranscription = RawTranscription(segments: rawSegments)
+
+        return rawTranscription
     }
+    
 
     public func warmupModel( epub:EpubDocument, audioBook:AudioBook ) async throws {
         let locale = try await locale(for: epub)
@@ -159,10 +166,11 @@ public struct SpeechAnalyzerTranscriber : AlignmentSessionProviding, Transcriber
 
 
 extension SpeechAnalyzerTranscriber {
+
     func buildTranscriber( for epub:EpubDocument ) async throws -> SpeechTranscriber {
         let locale = try await locale(for: epub)
 
-        let reportingOptions:Set<SpeechTranscriber.ReportingOption> = config.bias == .fast ? [.fastResults] : []
+        let reportingOptions:Set<SpeechTranscriber.ReportingOption> = speechAnalyzerConfig.bias == .fast ? [.fastResults] : []
         
         let transcriber = SpeechTranscriber(
             locale: locale,
@@ -178,7 +186,7 @@ extension SpeechAnalyzerTranscriber {
     }
     
     func locale( for epub:EpubDocument ) async throws -> Locale {
-        if let localeId = config.localeId {
+        if let localeId = speechAnalyzerConfig.localeId {
             let locale = Locale(identifier: localeId)
             if await SpeechTranscriber.supportedLocale(equivalentTo: locale) != nil {
                 return locale

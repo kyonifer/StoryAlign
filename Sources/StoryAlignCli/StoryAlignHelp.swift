@@ -28,7 +28,7 @@ struct StoryAlignHelp {
       \(toolName) <ebook> <audio-file> [<audio-file> ...]
     
     Full Usage:
-      \(toolName) [--outfile=<file>] [--granularity=\(orGranularity)[:[<expansion>]]] [--audio-loader=\(orAudioLoader)] [--transcriber=\(orTranscriber) [--log-level=\(orLogLevel)] [--progress=\(orProgressKind)] [--concurrency=<number>] [--start-chapter=<chapter (name|id)>] [--end-chapter=<chapter (name|id)>] [--report=\(orReportType)] [--session-dir=<directory>] [--stage=\(orStages)] [--help] [--version] [--help-md] <ebook> <audio-file> [<audio-file> ...]
+      \(toolName) [--outfile=<file>] [--granularity=\(orGranularity)[:[<expansion>]]] [--audio-loader=\(orAudioLoader)] [--transcriber=\(orTranscriber)] [--transcription-cache=<directory>] [--log-level=\(orLogLevel)] [--progress=\(orProgressKind)] [--concurrency=<number>] [--start-chapter=<chapter (name|id)>] [--end-chapter=<chapter (name|id)>] [--report=\(orReportType)] [--session-dir=<directory>] [--stage=\(orStages)] [--help] [--version] [--help-md] <ebook> <audio-file> [<audio-file> ...]
     
       Whisper Options:
         [--whisper-model=<file>] [--whisper-beam-size=<number>] [--whisper-dtw] 
@@ -62,6 +62,9 @@ struct StoryAlignHelp {
     
       --transcriber=\(orTranscriber)
           Chooses the transcription engine that converts the audio to text. The default is 'whisper', which uses the open source whisper.cpp library. The 'speechanalyzer' option uses Apple's built-in SpeechAnalyzer framework to transcribe the audio.
+    
+      --transcription-cache=<directory>
+          Enables on-disk caching of transcriptions and sets the directory in which they should be stored. This is useful when aligning the same book multiple times in order to try out different alignment settings (e.g. granularity). Setting this option will speed up subsequent alignments on the same book considerably.
     
       --log-level=\(orLogLevel)  
           Set the level of logging output. Defaults to 'warn'. Set to 'error' to only report errors. If set to anything above 'warn', either redirect stderr (where these messages are sent) or use the '--progress=none' flag to prevent conflicts.

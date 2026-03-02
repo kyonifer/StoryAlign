@@ -219,7 +219,7 @@ public class AlignmentReportBuilder : AlignmentSessionProviding {
             stageRunTimes: stageRunTimes,
             alignmentStats: alignmentStats,
             transcriberIdentifier: transcriber.identifier,
-            transcriberConfig: transcriber.formattedConfig,
+            transcriberConfig: transcriber.config.formattedConfig,
             transcriptionStats: trancriptionStats,
             rebuiltSentences: rebuiltSentences,
             fastPaceSentences: fastPaceSentences,

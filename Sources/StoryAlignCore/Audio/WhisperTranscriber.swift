@@ -149,23 +149,26 @@ func setupWhisperLogging( session:AlignmentSession ) {
 ///////////////
 
 public struct WhisperTranscriberFactory : TranscriberFactory {
-    let whisperConfig:WhisperConfig
+    public let whisperConfig:WhisperConfig
     public init(whisperConfig: WhisperConfig) {
         self.whisperConfig = whisperConfig
     }
     public func transcriber( session:AlignmentSession ) -> Transcriber {
-        return WhisperTranscriber(session: session, config: whisperConfig)
+        return WhisperTranscriber(session: session, whisperConfig: whisperConfig)
     }
 }
 
 
-public struct WhisperConfig : Sendable {
+public struct WhisperConfig : TranscriberConfig {
     ///   - modelFile: Whisper model `.bin` file.
     ///   - whisperBeamSize: Beam size override. If nil, a default is chosen based on the model name.
     ///   - whisperDtw: Enable DTW (experimental, defaults to false).
     public let modelFile:String
     public let beamSize:Int
     public let dtw:Bool
+    public var formattedConfig: String {
+           return "{ modelFile:\(modelName), beamSize:\(beamSize), dtw:\(dtw)}"
+       }
     
     public init(modelFile: String, beamSize: Int? = nil,  dtw: Bool? = nil) {
         self.modelFile = modelFile
@@ -188,47 +191,46 @@ public struct WhisperConfig : Sendable {
     public var modelName: String {
         URL(fileURLWithPath: modelFile).deletingPathExtension().lastPathComponent
     }
+    
+    public var sha256:String {
+        [
+            "whisperModel" : modelName,
+            "beamSize": "\(beamSize)",
+            "dtw" : "\(dtw)"
+        ].sha256
+    }
 }
 
 
 struct WhisperTranscriber : Transcriber, AlignmentSessionProviding {
     let session:AlignmentSession
     let identifier = TranscriberType.whisper.rawValue
-    let config:WhisperConfig
-    var formattedConfig: String {
-        return "{ modelFile:\(config.modelName), beamSize:\(config.beamSize), dtw:\(config.dtw)}"
-    }
+    let whisperConfig:WhisperConfig
+    var config:TranscriberConfig { whisperConfig }
     
     func warmupModel( epub:EpubDocument, audioBook:AudioBook ) async throws {
-        progressTracker.updateProgress(for: .model, event: .start, item:config.modelName)
+        progressTracker.updateProgress(for: .model, event: .start, item:whisperConfig.modelName)
         
         setupWhisperLogging( session: session )
-        let context = try WhisperContextPool.acquire( session: session, config: config)
+        let context = try WhisperContextPool.acquire( session: session, config: whisperConfig)
         WhisperContextPool.release(whisperContext: context)
-
-        progressTracker.updateProgress(for: .model, event: .end, item:config.modelName)
+        
+        progressTracker.updateProgress(for: .model, event: .end, item:whisperConfig.modelName)
     }
-
-
-    func transcribe(epub:EpubDocument, audioFile: AudioFile) async throws -> RawTranscription {
-        let audioLoader = AudioLoaderFactory.audioLoader(for: session )
-
-        logger.log(.debug, "\nBeginning decode of \(audioFile.filePath.lastPathComponent)" )
-        let pcmSamples = try await audioLoader.decode(from: audioFile.filePath)
-        logger.log( .debug, "Decode completed -- \(pcmSamples.count) samples")
-
+    
+    func transcribe(epub: EpubDocument, audioFile: AudioFile, pcmSamples: [Float32]) async throws -> RawTranscription {
         setupWhisperLogging( session: session )
-
-        let context = try WhisperContextPool.acquire( session: session,config: config )
-
+        
+        let context = try WhisperContextPool.acquire( session: session,config: whisperConfig )
+        
         let progressUpdater = WhisperProgressUpdater(session: session, audioFile: audioFile)
         progressUpdater.updateProgress(percent: 0, event:.start)
         
         let cancelFlag = WhisperCancelFlag()
-
+        
         let initialPrompt = ""
-        let fullParams = WhisperFullParams( withInitialPrompt:initialPrompt, whisperProgressUpdater: progressUpdater, cancelFlag: cancelFlag, config: config)
-
+        let fullParams = WhisperFullParams( withInitialPrompt:initialPrompt, whisperProgressUpdater: progressUpdater, cancelFlag: cancelFlag, config: whisperConfig)
+        
         let transcription = try await withTaskCancellationHandler {
             do {
                 let transcription = try doTranscription(context: context, params: fullParams, pcmSamples: pcmSamples, audioFile:audioFile )
@@ -244,15 +246,15 @@ struct WhisperTranscriber : Transcriber, AlignmentSessionProviding {
         } onCancel: {
             cancelFlag.requestCancel()
         }
-
+        
         WhisperContextPool.release(whisperContext: context)
-
+        
         return transcription
     }
 }
 
-
 extension WhisperTranscriber {
+
     func doTranscription(context:WhisperContext, params:WhisperFullParams, pcmSamples:[Float], audioFile:AudioFile/*, ebook:EpubDocument?*/ ) throws -> RawTranscription {
         let nSamples = Int32(pcmSamples.count)
         let ctx = context.ctx
@@ -337,7 +339,7 @@ extension WhisperTranscriber {
             
             let dtw = TimeInterval( tokenData.t_dtw)/100.0
             if dtw < 0 {
-                if config.dtw {
+                if whisperConfig.dtw {
                     logger.log(.debug, "Shouldn't happen: dtw < 0")
                     return nil
                 }

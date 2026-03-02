@@ -356,11 +356,16 @@ public struct RawTranscription:Codable, Sendable {
     }
 }
 
+public protocol TranscriberConfig : Sendable {
+    var sha256:String { get }
+    var formattedConfig:String { get }
+}
+
 public protocol Transcriber : Sendable, AlignmentSessionProviding {
     var identifier:String { get }
-    var formattedConfig:String { get }
-    
+    var config:TranscriberConfig { get }
     func transcribe(epub:EpubDocument, audioFile:AudioFile) async throws -> RawTranscription
+    func transcribe(epub:EpubDocument, audioFile:AudioFile, pcmSamples:[Float32]) async throws -> RawTranscription
     func buildTranscription( from rawTranscription:RawTranscription ) throws -> Transcription
     func warmupModel( epub:EpubDocument, audioBook:AudioBook) async throws
 }
@@ -390,6 +395,38 @@ public extension Transcriber {
         }
         progressTracker.updateProgress(for: .transcribe, event: .end)
         return rawTranscriptions
+    }
+    
+    func transcribe(epub:EpubDocument, audioFile: AudioFile) async throws -> RawTranscription {
+        let audioLoader = AudioLoaderFactory.audioLoader(for: session )
+        logger.log(.debug, "\nBeginning decode of \(audioFile.filePath.lastPathComponent)" )
+        let pcmSamples = try await audioLoader.decode(from: audioFile.filePath)
+        logger.log( .debug, "Decode completed -- \(pcmSamples.count) samples")
+        
+        if let transcriptionStore = session.transcriptionStore {
+            let transcriptionContext = TranscriptonStoreContext(audioFileName: audioFile.filePath.lastPathComponent, audioFileIndex: audioFile.index, pcmSamplesHash: pcmSamples.sha256, transcriberId: identifier, transcriberConfigHash: config.sha256)
+            do {
+                if let rawTranscription = try await transcriptionStore.fetch(using: transcriptionContext) {
+                    progressTracker.updateProgress(for: .transcribe, event: .update, increment: audioFile.duration)
+                    return rawTranscription
+                }
+            }
+            catch let err {
+                logger.log(.error, "Error while fetching stored transcription data: \(err)")
+            }
+            let rawTranscription = try await transcribe(epub: epub, audioFile: audioFile, pcmSamples: pcmSamples)
+            if !rawTranscription.segments.isEmpty {
+                do {
+                    try await transcriptionStore.store(rawTranscription: rawTranscription, using: transcriptionContext)
+                }
+                catch let err {
+                    logger.log(.error, "Error while persisting transcription: \(err)")
+                }
+            }
+            return rawTranscription
+        }
+        
+        return try await transcribe(epub: epub, audioFile: audioFile, pcmSamples: pcmSamples)
     }
 }
 

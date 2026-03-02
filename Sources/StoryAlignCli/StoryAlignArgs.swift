@@ -21,6 +21,7 @@ struct StoryAlignArgs: CliArgs {
     var listChapters:Bool?
     var progressKind:ProgressKind?
     var transcriber:TranscriberType?
+    var transcriptionCacheDir: String?
     var concurrency:Int?
     
     /// Whisper options
@@ -60,6 +61,7 @@ struct StoryAlignArgs: CliArgs {
         case listChapters = "list-chapters"
         case progressKind = "progress"
         case transcriber
+        case transcriptionCacheDir = "transcription-cache"
         case concurrency
         
         /// Whisper options
@@ -137,6 +139,7 @@ extension StoryAlignArgs {
         return (granularityEnum, GranularityExpansion.scope(expansionEnum))
     }
 }
+
 
 public extension ProcessInfo {
     static var isXcodeEnv:Bool {ProcessInfo.processInfo.environment.keys.contains { $0.contains("XCODE") } }
