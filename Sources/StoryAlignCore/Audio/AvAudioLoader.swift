@@ -64,22 +64,35 @@ struct AvAudioLoader : AudioLoader {
         }
         
         let asset = AVURLAsset(url: url)
-            
+        
         let start = CMTime(seconds: audioFileInfo.startTmeInterval, preferredTimescale: 600)
         let end = CMTime(seconds: audioFileInfo.endTmeInterval, preferredTimescale: 600)
         let timeRange = CMTimeRange(start: start, end: end)
         
-
+        if audioFileInfo.index > 0 {
+            let composition = AVMutableComposition()
+            
+            if let srcAudioTrack = try await asset.loadTracks(withMediaType: .audio).first,
+               let dstAudioTrack = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
+                
+                try dstAudioTrack.insertTimeRange(timeRange, of: srcAudioTrack, at: .zero)
+                
+                if let exportSession = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetAppleM4A) {
+                    exportSession.timeRange = CMTimeRange(start: .zero, duration: timeRange.duration)
+                    try await exportSession.export( to: audioFileInfo.filePath,  as: .m4a )
+                    return
+                }
+            }
+        }
+        
         guard let exportSession = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetAppleM4A) else {
             throw StoryAlignError( "Error extracting audio -- could not create export session" )
         }
-
+        
         exportSession.timeRange = timeRange
         try await exportSession.export( to: audioFileInfo.filePath,  as: .m4a )
-        return
     }
-    
-    
+     
     func decode( from fileURL: URL ) async throws -> [Float] {
         return try load16kMonoPCM_viaAVAudioFile(fileURL)
     }
