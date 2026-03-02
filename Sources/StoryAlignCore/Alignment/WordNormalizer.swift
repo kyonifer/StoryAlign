@@ -170,8 +170,22 @@ class WordNormalizer {
          */
     }
     
-    func isRomanNumeral(_ core:String ) -> Bool {
-        core.range(of: "^[IVXLCDM]{2,}$", options: .regularExpression) != nil
+    //func isRomanNumeral(_ core:String ) -> Bool {
+    //core.range(of: "^[IVXLCDM]{2,}$", options: .regularExpression) != nil
+    //}
+    
+    func isRomanNumeral(_ core: String) -> Bool {
+        if core.count < 2 { return false }
+
+        for u in core.utf8 {
+            switch u {
+            case 73, 86, 88, 76, 67, 68, 77: // I V X L C D M
+                continue
+            default:
+                return false
+            }
+        }
+        return true
     }
     
     func intFromRomanNumeral(_ s:String ) -> Int? {

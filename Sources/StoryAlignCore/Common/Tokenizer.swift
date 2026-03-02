@@ -31,6 +31,68 @@ struct Tokenizer {
         return sentences
     }
     
+    func tokenizeWords(text input: String) -> [String] {
+        if input.isEmpty { return [] }
+
+        @inline(__always)
+        func isSeparatorScalar(_ s: Unicode.Scalar) -> Bool {
+            if s.properties.isWhitespace { return true }
+
+            switch s.value {
+            case 0x2014: return true // —
+            case 0x002C: return true // ,
+            case 0x003B: return true // ;
+            case 0x0021: return true // !
+            case 0x003F: return true // ?
+            case 0x007C: return true // |
+            default: return false
+            }
+        }
+
+        var tokens: [String] = []
+        var from = input.startIndex
+        var i = from
+
+        while i < input.endIndex {
+            let ch = input[i]
+
+            var isSep = false
+            for s in ch.unicodeScalars {
+                if isSeparatorScalar(s) {
+                    isSep = true
+                    break
+                }
+            }
+
+            if !isSep {
+                i = input.index(after: i)
+                continue
+            }
+
+            let head = input[from..<i]
+            let delim = input[i...i]   // single-Character slice
+
+            if !head.isEmpty {
+                var t = String(head)
+                t.append(contentsOf: delim)
+                tokens.append(t)
+            } else if tokens.isEmpty {
+                tokens.append(String(delim))
+            } else {
+                tokens[tokens.index(before: tokens.endIndex)].append(contentsOf: delim)
+            }
+
+            i = input.index(after: i)
+            from = i
+        }
+
+        let tail = input[from...]
+        if !tail.isEmpty { tokens.append(String(tail)) }
+
+        return coalescePunctOnlyWords(tokens).filter { !$0.trimmed().isEmpty }
+    }
+    
+    /*
     func tokenizeWords(text: String) -> [String] {
         //return tokenizeWords( text, separator: /[\s—,.;:!?|]/ )
         return tokenizeWords( text, separator: /[\s—,;!?|]/ )
@@ -68,7 +130,7 @@ struct Tokenizer {
         
         let merged = coalescePunctOnlyWords(tokens).filter { !$0.trimmed().isEmpty }
         return merged
-    }
+    }*/
     
     func tokenizePhrases(text: String) -> [String] {
         if text.isEmpty { return [] }
