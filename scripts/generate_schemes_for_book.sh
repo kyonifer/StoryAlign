@@ -80,18 +80,22 @@ mkdir -p "$USER_SCHEMES"
 
 SRCROOT=`swift package describe --type json | jq -r '.path'`
 
-schemes=(epub audio transcribe align xml export report StoryAlign-Package)
+schemes=(storyalign epub audio transcribe align xml export report StoryAlign-Package)
 
 for stage in "${schemes[@]}"; do
   out="$USER_SCHEMES/${stage}.xcscheme"
   cp "$TEMPLATE" "$out"
-  ARGS=( "--stage=$stage" "${OTHER_ARGS[@]}" )
+  if [ "${stage}" = "storyalign" ]; then 
+    ARGS=( "${OTHER_ARGS[@]}" )
+  else 
+    ARGS=( "--stage=$stage" "${OTHER_ARGS[@]}" )
+  fi
   sed -i '' -e "s|__TEMPLATE_ARGS__|${(j: :)ARGS}|g" "$out"
   sed -i '' -e "s|__TEMPLATE_PATH__|${BASE_PATH}|g" "$out"
   sed -i '' -e "s|__TEMPLATE_SRCROOT__|${SRCROOT}|g" "$out"
 done
 
-extraSchemes=(help storyalign StoryAlignCore StoryAlign-Package Template)
+extraSchemes=(help StoryAlignCore StoryAlign-Package Template)
 order_schemes "$USER_SCHEME_PLIST" "${schemes[@]}" "${extraSchemes[@]}"
 
 echo "Generated user schemes in $USER_SCHEMES"
