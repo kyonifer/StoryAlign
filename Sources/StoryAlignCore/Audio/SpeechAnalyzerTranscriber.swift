@@ -48,8 +48,11 @@ public struct SpeechAnalyzerTranscriberFactory : TranscriberFactory {
         self.speechAnalyzerConfig = speechAnalyzerConfig
     }
     
-    public func transcriber( session:AlignmentSession ) -> Transcriber {
-        return SpeechAnalyzerTranscriber(session: session, speechAnalyzerConfig: speechAnalyzerConfig)
+    public func transcriber( session:AlignmentSession ) throws -> Transcriber {
+        if #available(macOS 26.0, *) {
+            return SpeechAnalyzerTranscriber(session: session, speechAnalyzerConfig: speechAnalyzerConfig)
+        }
+        throw StoryAlignError("Speech Analyzer not available on this version of macOS")
     }
 }
 
@@ -57,6 +60,7 @@ public struct SpeechAnalyzerTranscriberFactory : TranscriberFactory {
 
 /// transcriber that uses Apple's SpeechAnalyzer framework
 ///
+@available(macOS 26.0, *)
 public struct SpeechAnalyzerTranscriber : AlignmentSessionProviding, Transcriber {
     public let session:AlignmentSession
     public let identifier = TranscriberType.speechanalyzer.rawValue
@@ -67,24 +71,21 @@ public struct SpeechAnalyzerTranscriber : AlignmentSessionProviding, Transcriber
         localeId.replacing("-", with: "_" )
     }
     
-    
-
-    
     public func transcribe( epub:EpubDocument, audioFile:AudioFile, pcmSamples:[Float32] ) async throws -> RawTranscription {
         let transcriber = try await buildTranscriber(for:epub)
-
+        
         let analyzer = SpeechAnalyzer(modules: [transcriber])
-
+        
         let analyzerFormat = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber])?.commonFormat ?? .pcmFormatInt16
         let (stream, cont) = AsyncStream<AnalyzerInput>.makeStream()
         try await analyzer.start(inputSequence: stream)
         
         let resultsTask = Task<[TranscriptionSegment], Error> {
             var rawSegments: [TranscriptionSegment] = []
-
+            
             for try await result in transcriber.results {
                 try Task.checkCancellation()
-
+                
                 guard result.isFinal else {
                     continue
                 }
@@ -101,10 +102,10 @@ public struct SpeechAnalyzerTranscriber : AlignmentSessionProviding, Transcriber
             }
             return rawSegments
         }
-
+        
         do {
             try await withTaskCancellationHandler {
-            
+                
                 let frameSize = 8192 * AudioLoaderPCM.channels
                 var i = 0
                 
@@ -135,22 +136,21 @@ public struct SpeechAnalyzerTranscriber : AlignmentSessionProviding, Transcriber
         }
         
         try Task.checkCancellation()
-
+        
         let rawSegments = try await resultsTask.value
         
         let segStr = rawSegments.map { "\($0.start) to \($0.end): \($0.text)" }.joined(separator: "\n")
         logger.log(.debug, "Segments: \(segStr)" )
         
         let rawTranscription = RawTranscription(segments: rawSegments)
-
+        
         return rawTranscription
     }
-    
 
     public func warmupModel( epub:EpubDocument, audioBook:AudioBook ) async throws {
         let locale = try await locale(for: epub)
         progressTracker.updateProgress(for: .model, event: .start, item:locale.identifier)
-
+        
         _ = try await buildTranscriber(for:epub)
         if let lang = epub.metaInfo.language {
             let normalizedLocaleId = Self.normalizedLocaleId(locale.identifier)
@@ -165,6 +165,7 @@ public struct SpeechAnalyzerTranscriber : AlignmentSessionProviding, Transcriber
 }
 
 
+@available(macOS 26.0, *)
 extension SpeechAnalyzerTranscriber {
 
     func buildTranscriber( for epub:EpubDocument ) async throws -> SpeechTranscriber {

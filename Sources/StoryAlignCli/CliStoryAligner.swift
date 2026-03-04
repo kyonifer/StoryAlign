@@ -123,7 +123,7 @@ private extension CliStoryAligner {
         }
         
         logger.log(.timestamp, "Starting transcription")
-        let transcriber = session.transcriberFactory.transcriber(session: session)
+        let transcriber = try session.transcriberFactory.transcriber(session: session)
         let transcriptions = try await transcriber.transcribe( epub:eBook, audioBook: audioBook)
         logger.log(.timestamp, "Completed transcription")
         

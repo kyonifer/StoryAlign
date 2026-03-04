@@ -265,11 +265,16 @@ extension StoryAlignMain {
         
         
         if cli.transcriber == .speechanalyzer {
-            if let localeId = cli.speechAnalyzerLocaleId {
-                let supportedLocales = await SpeechTranscriber.supportedLocales.map { $0.identifier }
-                if !supportedLocales.contains(localeId) && !supportedLocales.contains(SpeechAnalyzerTranscriber.normalizedLocaleId(localeId)) {
-                    throw CliError( "Locale: '\(localeId)' not supported on this device. Supported locales are: \(supportedLocales.joined(separator: ", ")).")
+            if #available(macOS 26.0, *) {
+                if let localeId = cli.speechAnalyzerLocaleId {
+                    let supportedLocales = await SpeechTranscriber.supportedLocales.map { $0.identifier }
+                    if !supportedLocales.contains(localeId) && !supportedLocales.contains(SpeechAnalyzerTranscriber.normalizedLocaleId(localeId)) {
+                        throw CliError( "Locale: '\(localeId)' not supported on this device. Supported locales are: \(supportedLocales.joined(separator: ", ")).")
+                    }
                 }
+            }
+            else {
+                throw CliError("--speechanalyzer transcriber is not available on older versions of Mac OS.")
             }
             
             if cli.whisperDtw != nil {

@@ -373,7 +373,7 @@ public protocol Transcriber : Sendable, AlignmentSessionProviding {
 
 /// Important: the transcriberFactory is owned by AlignmentSession. Don't create a cycle by cache transcribers that own sessions.
 public protocol TranscriberFactory : Sendable {
-    func transcriber( session:AlignmentSession ) -> Transcriber
+    func transcriber( session:AlignmentSession ) throws -> Transcriber
 }
 
 public extension Transcriber {
