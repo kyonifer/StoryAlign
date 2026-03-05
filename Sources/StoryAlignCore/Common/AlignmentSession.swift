@@ -58,12 +58,12 @@ public final class AlignmentSession : Sendable {
     }
     
     /// Convenience initializer that for using a Whisper transcriber.
-    public convenience init(request: AlignmentRequest, config: AlignmentConfig, logger: Logger = NullLogger(), whisperConfig:WhisperConfig ) {
+    public convenience init(request: AlignmentRequest, config: AlignmentConfig, logger: Logger = NullLogger(), whisperConfig:WhisperConfig, transcriptionStore:TranscriptionStore? = nil  ) {
         self.init(request: request, config: config, logger: logger, transcriberFactory: WhisperTranscriberFactory(whisperConfig: whisperConfig) )
     }
     
     /// Convenience initializer for using Apple's SpeechTranscriber for transcription.
-    public convenience init(request: AlignmentRequest, config: AlignmentConfig, logger: Logger = NullLogger(), speechAnalyzerConfig:SpeechAnalyzerConfig ) {
+    public convenience init(request: AlignmentRequest, config: AlignmentConfig, logger: Logger = NullLogger(), speechAnalyzerConfig:SpeechAnalyzerConfig, transcriptionStore:TranscriptionStore? = nil  ) {
         self.init(request: request, config: config, logger: logger, transcriberFactory: SpeechAnalyzerTranscriberFactory(speechAnalyzerConfig: speechAnalyzerConfig))
     }
 }
