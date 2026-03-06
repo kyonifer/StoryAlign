@@ -1,16 +1,17 @@
 # storyalign
-storyalign is a macOS command-line tool that combines an ebook with an audiobook to produce an enriched ebook containing audio narration. These enriched ebooks are sometimes called *read-aloud books*, *synchronized audio-ebooks*, *enriched epubs*, and more.
+storyalign is a macOS command-line tool that combines an ebook with an audiobook to produce an enriched ebook containing audio narration. These enriched ebooks are sometimes called *read-aloud books*, *immersion reading*, *synchronized audio-ebooks*, *enriched epubs*, and more.
 
 These enhanced books are ideal for people who like to switch between reading and listening, as a single app is used to both read and listen. This keeps your place within the book, regardless of the current reading/listening mode. 
 
-storyalign is based on the storyteller-platform project available here: https://gitlab.com/storyteller-platform/storyteller. It extracts the core alignment functionality from that project into a standalone tool with minimal dependencies.
+storyalign is based on the storyteller-platform project available here: https://gitlab.com/storyteller-platform/storyteller. It extracts the core alignment functionality from that project into a standalone, native tool with minimal dependencies.
 
+The core alignment engine is also available as a Swift package for embedding alignment into macOS and iOS apps.
 
 ## Requirements
 
 - macOS on ARM (Apple Silicon)  
-- DRM-free EPUB 
-- M4B audiobook format  
+- DRM-free EPUB (version 2 or 3)
+- DRM-free Audiobook (in M4B or MP3) format 
 
 
 ## Quickstart
@@ -66,7 +67,7 @@ Set the file in which to save the aligned book. Defaults to the name and
 path of the input file with '\_narrated' appended to the basename of that
 file.
 
-**--granularity**=(sentence|phrase|segment|group|word)\[:\[\<expansion\>\]\]\]  
+**--granularity**=(sentence|phrase|segment|group|word)\[:\[\<expansion\>\]\] 
 Sets the unit for the synchronized highlighting during narration. The
 default is 'sentence', which creates the most accurate alignment and
 fewest highlight updates. The 'phrase' option breaks the sentence into
@@ -241,12 +242,37 @@ Show the help text in markdown format. This can then be pasted into the
 README.md.
 
 
-## Models & Transcriptions
-storyalign uses the 'whisper.cpp' for transcription of the audiobook. That project can be found at: https://github.com/ggml-org/whisper.cpp. By default, storyalign uses the tiny.en model which it downloads and installs under a .storyalign directory in the user's home folder. Other models can be downloaded from https://huggingface.co/ggerganov/whisper.cpp/tree/main. For best results, and to avoid a bunch of warnings, **the companion .mlmodelc.zip file should be downloaded and installed in the same directory as the .bin model**. 
+## Models, Transcribers, & Transcription
+Storyalign works by converting the audiobook to text and then matching that text to the content of the epub. The process of converting the audiobook to text is called transcription. Storyalign supports the open-source whisper.cpp transcriber and Apple's built-in SpeechAnalyzer feature. They both work on-device without the need for cloud services.
 
-The large-v3-turbo seems to work the best in most cases, but in some cases the larger models can actually work worse. They can get stuck in a punctuation-less mode, and they can also suffer from the 'beam-search-curse'. To be honest, the whole thing seems a bit of a crapshoot. In the case of storyalign, you can spend a lot of time trying to get things perfect, but ultimately it's only the difference of a fraction of a percent of sentences being misaligned, and that doesn't have much of an effect on the reading/listening experience.
+### Whisper
+The whisper.cpp transcriber is the default. That project can be found at: https://github.com/ggml-org/whisper.cpp. By default, storyalign uses the tiny.en model which it downloads and installs under a .storyalign directory in the user's home folder. Other models can be downloaded from https://huggingface.co/ggerganov/whisper.cpp/tree/main. For best results, and to avoid a bunch of warnings, **the companion .mlmodelc.zip file should be downloaded and installed in the same directory as the .bin model**. 
 
-That said, the quality of the narrated epub is mostly dependent on the quality of the transcription so it is important for that part to work.
+The large-v3-turbo seems to work well in most cases, but in some cases the larger models can actually work worse. They can get stuck in a punctuation-less mode, and they can also suffer from the 'beam-search-curse'. To be honest, the whole thing seems a bit of a crapshoot. In the case of storyalign, you can spend a lot of time trying to get things perfect, but ultimately it's only the difference of a fraction of a percent of sentences being misaligned, and that doesn't have much of an effect on the reading/listening experience.
+
+### SpeechAnalyzer (Apple)
+With macOS 26, Apple introduced the Speech framework that supports on-device transcription. This works a little slower than whisper with the tiny.en model, but often faster than the larger models. That makes it the recommended transcriber when working with non-English books. Another advantage of the Apple feature is that the models are automatically shared between apps on your system without the need for manual management. Finally, whereas the open-source models for whisper seem to have stagnated, Apple will probably continue to improve and update their models over time.
+
+
+## Granularity
+Granularity is the unit of text that will be visually active in synchronization with the audiobook playback. The visual representation can sometimes be configured in the reading app, but it is usually represented as a highlighted background behind the active text. As detailed in the --granularity option description, the granularity size can affect the time the reader lingers on a page while the audio continues. Beyond that, the granularity options can be divided into two subsets. The 'sentence', 'phrase', and 'word' granularities are driven by the text structure in the epub. The 'segment' and 'group' granularities are driven by audio timing in the audiobook. All granularities are ultimately limited by the markup of the epub, as there are just certain boundaries that cannot be crossed.
+
+In addition to the standard mode of replacing the highlight as the audio moves on, storyalign offers the option for an expanding highlight. With that option, the aligned book will expand the highlight until it reaches a boundary. To make use of the expansion, add a ':' suffix at the end of the --granularity option along with an optional granularity or integer limiting the expansion. 
+
+### Expansion examples:
+
+• --granularity=word:sentence expands the highlight by word until the end of the sentence is completed. In this example, 'sentence' is optional, as it is the default expansion limit.
+
+• --granularity=word:10 expands the highlight by word for up to 10 words.
+
+• --granularity=word:phrase expands the highlight by word until the current phrase is completed.
+
+• --granularity=phrase:sentence expands the highlight by phrase until the sentence is completed.
+
+In all cases, for now, the active text will never expand beyond the end of a sentence.
+
+### Best granularity
+It's a matter of personal preference as to which granularity settings work best. Even then, best depends on the speed of the audio and the content of the book. As an overly general rule, though, I have found that 'group' works best as a standalone and 'word:phrase' works best with expansion.
 
 
 ## Scores & Reports
@@ -255,25 +281,39 @@ The --report option can be used to tell storyalign to produce a report about how
 The storyalign reporting uses various mechanisms to determine if a sentence might be misaligned, but the main surefire indicator is if a sentence is too fast. That said, the current version of the reports still produces a lot of false positives. 
 
 
-## Epub Readers
-Two iOS epub readers that support the narrated epubs created by storyalign are *Storyteller Reader* from https://apps.apple.com/us/app/storyteller-reader/id6474467720 and *BookFusion* from https://apps.apple.com/us/app/bookfusion/id1141834096.  As storyalign is derived from storyteller-platform, you are highly encouraged to download that app and support that project as much as possible.
 
-On macOS, there is an app called 'Thorium Reader' at: https://www.edrlab.org/software/thorium-reader/. I don't do much ebook reading on my Mac, but this app's search functionality has been incredibly useful in investigating misalignments reported in storyalign's reports.
+## StoryAlignCore (Library)
+StoryAlignCore is the Swift package that powers the storyalign CLI. Use it if you want to integrate alignment into your own app or automation. The library supports both macOS and iOS. 
+
+Package.swift excerpt:
+
+    Package(
+        ...
+        dependencies: [
+            ...
+            .package(url: "https://codeberg.org/richwaters/StoryAlign.git", from: "1.2.0"),
+        ]
+    )
+
+Documentation coming soon.
+
+
+## Epub Readers
+Two iOS epub readers that support the narrated epubs created by storyalign are *Storyteller Reader* from https://apps.apple.com/us/app/storyteller-reader/id6474467720 and *BookFusion* from https://apps.apple.com/us/app/bookfusion/id1141834096.  As storyalign is based on the algorithm from storyteller-platform, you are highly encouraged to download that app and support that project as much as possible.
+
+On macOS, there is an app called 'Thorium Reader' at: https://www.edrlab.org/software/thorium-reader/. I don't do much ebook reading on my Mac, but this app's search functionality has been incredibly useful in investigating misalignments reported in storyalign's reports. They also have iOS and Android apps in beta.
+
+Silveran is a cross-platform app that currently runs on macOS, iOS, tvOS, and watchOS. The project is at: https://github.com/kyonifer/silveran-reader. It has builtin support for StoryAlign that provides a UI for alignment of books. It is currently in beta
+
+Parrot and Readaloud books are Android apps that are currently in beta.
+
 
 
 ## DRM-free Books
-DRM (Digital rights management) is a set of technical controls (mostly encryption) added to books to supposedly prevent unauthorized use or distribution. My sense is that authors themselves don't care much about it, and it is used to lock you into a single book-reading platform more than anything else. For obvious reasons, storyalign only works on DRM-free books. Many books can be purchased DRM-free from various platforms like ebookshop.org, libro.fm, and kobo. 
+DRM (Digital rights management) is a set of technical controls (mostly encryption) added to books to supposedly prevent unauthorized use or distribution. My sense is that authors themselves don't care much about it, and it is used to lock you into a single book-reading platform more than anything else. For obvious reasons, storyalign only works on DRM-free books. Many books can be purchased DRM-free from various platforms like ebooks.com, libro.fm, and kobo. Tor Publishing releases all of their books in DRM-free format. 
 
 
 ## Support Tools
-
-### smilcheck
-smilcheck is a tool that can be useful for checking the epub-3 media overlays used by these narrated books. It's a work-in-progress, as I decided to focus more on the reporting within storyalign instead of continuing to improve smilcheck. Still, smilcheck is a useful external tool, as it can be run on any read-aloud epub, not just those created by storyalign. It works in a similar fashion to storyalign's reporting in that it examines the pacing of sentences to find misalignments. It differs in that it only uses the information in the final enhanced epub to make its determinations.
-
-Usage is simply: smilcheck \<epub file\>
-
-smilcheck should generally be run after confirming the book passes the checks in the epubcheck tool available here: https://www.w3.org/publishing/epubcheck/  (or with brew install epubcheck), as that tool performs important checks on the structure of the book, while smilcheck mostly focuses on sentence pacing.
-
 
 ### epubdiff.sh
 This is a tool that performs a diff on two epubs. It doesn't do the diff itself, as it relies on an external tool (set by DIFFTOOL) at the top of the script for that. It just unzips the epubs into temporary directories and calls the difftool to perform the diff.
