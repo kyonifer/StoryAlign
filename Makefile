@@ -1,7 +1,13 @@
 
 RELEASE_EXE := .build/release/storyalign
+BIN_DIR := ./bin
+RELEASE_ZIP := $(BIN_DIR)/storyalign-macos-arm64.zip
+SIGNED_EXE := $(BIN_DIR)/storyalign
+DEVELOPER_ID ?= Developer ID Application: GoodHumans (Q8WDP8WXB8)
+NOTARY_PROFILE ?= storyalign-notary
 
-.PHONY: default build build-release test install verify-static release clean package-update package-clean update-version
+
+.PHONY: default build build-release test install verify-static sign package notarize release release-fast clean package-update package-clean update-version
 
 default:build
 
@@ -21,8 +27,18 @@ test:
 	@grep -B1 "Executed" /tmp/test.out
 	
 install:build-release
-	mkdir -p ./bin
-	cp $(RELEASE_EXE) ./bin
+	mkdir -p $(BIN_DIR)
+	cp $(RELEASE_EXE) $(SIGNED_EXE)
+
+sign: install
+	codesign --force --timestamp --options runtime --sign "$(DEVELOPER_ID)" "$(SIGNED_EXE)"
+	codesign --verify --verbose=2 "$(SIGNED_EXE)"
+
+package: sign
+	cd $(BIN_DIR) && zip -X storyalign-macos-arm64.zip storyalign
+
+notarize: package
+	xcrun notarytool submit "$(RELEASE_ZIP)" --keychain-profile "$(NOTARY_PROFILE)" --wait
 
 verify-static:
 	@if otool -arch all -L "$(RELEASE_EXE)" | grep -Eqi '/(lib)?whisper(\.dylib|.*\.framework)'; then \
@@ -39,8 +55,9 @@ update-version:
 	fi
 	./scripts/update_storyalign_version.sh "$(VERSION)"
 
-release:update-version test install verify-static
-	cd bin && zip -X storyalign-macos-arm64.zip storyalign
+release:update-version test verify-static notarize
+
+release-fast:verify-static notarize
 
 clean:
 	rm -rf .build /tmp/test.out ./bin 

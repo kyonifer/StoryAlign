@@ -15,15 +15,17 @@ The core alignment engine is also available as a Swift package for embedding ali
 
 
 ## Quickstart
-Download the zip containing the binary with this command:
+Download the zip containing the binary:
 
-`curl -O -L https://codeberg.org/richwaters/StoryAlign/releases/download/latest/storyalign-macos-arm64.zip`
+https://codeberg.org/richwaters/StoryAlign/releases/download/latest/storyalign-macos-arm64.zip`
 
 - unzip the downloaded file
 
-- copy the storyalign binary to a directory in your PATH or run it in place with:
+- copy the storyalign binary to a directory in your PATH
 
-- storyalign \<epub file\> \<audiobook file\>
+- Run:
+
+    storyalign \<epub file\> \<audiobook file\>
 
 On first run, it will prompt for confirmation to download necessary model files, and then create a new epub with "\_narrated" appended to the basename of the input epub file. Subsequent runs will bypass the downloads.
 
