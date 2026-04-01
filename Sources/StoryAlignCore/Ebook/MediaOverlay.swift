@@ -41,6 +41,7 @@ struct MediaOverlay {
         <smil xmlns=\"http://www.w3.org/ns/SMIL\" xmlns:epub=\"http://www.idpf.org/2007/ops\" version=\"3.0\">
           <body>
             <seq id=\"\(itemId)\" epub:textref=\"\(dots)/\(manifestItem.href)\" epub:type=\"chapter\">
+        
         """
 
         for sr in sentenceRanges {
@@ -49,10 +50,11 @@ struct MediaOverlay {
             let clipEnd = String(format: "%.3fs", sr.end.roundToMs())
 
             xml += """
-              <par id=\"\(sid)\">
-                <text src=\"\(dots)/\(manifestItem.href)#\(sid)\"/>
-                <audio src=\"\(dots)/\(AssetPaths.audio)/\(sr.audioFile.filePath.lastPathComponent)\" clipBegin=\"\(clipBegin)\" clipEnd=\"\(clipEnd)\"/>
-              </par>
+                  <par id=\"\(sid)\">
+                    <text src=\"\(dots)/\(manifestItem.href)#\(sid)\"/>
+                    <audio src=\"\(dots)/\(AssetPaths.audio)/\(sr.audioFile.filePath.lastPathComponent)\" clipBegin=\"\(clipBegin)\" clipEnd=\"\(clipEnd)\"/>
+                  </par>
+            
             """
         }
 
@@ -60,6 +62,7 @@ struct MediaOverlay {
             </seq>
           </body>
         </smil>
+        
         """
         return xml
     }
