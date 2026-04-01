@@ -33,14 +33,14 @@ struct CliTranscriptionStore : TranscriptionStore {
         self.fullPath = fullPath
     }
     
-    func store(data:Data, key: String, context: TranscriptonStoreContext) async throws {
+    func store(data:Data, key: String, context: TranscriptionStoreContext) async throws {
         try FileManager.default.createDirectory(atPath: fullPath, withIntermediateDirectories: true)
         let transcriptionPath = transcriptionPath(for: key, context: context)
         try FileManager.default.createDirectory(atPath: transcriptionPath.deletingLastPathComponent(), withIntermediateDirectories: true)
         try data.write(to: URL(fileURLWithPath: transcriptionPath))
     }
     
-    func fetch( key: String, context: TranscriptonStoreContext) async throws -> Data? {
+    func fetch( key: String, context: TranscriptionStoreContext) async throws -> Data? {
         let transcriptionPath = transcriptionPath(for: key, context: context)
         guard FileManager.default.isReadableFile(atPath: transcriptionPath) else {
             return nil
@@ -49,12 +49,12 @@ struct CliTranscriptionStore : TranscriptionStore {
         return data
     }
     
-    func subdir( for context:TranscriptonStoreContext ) -> String {
+    func subdir( for context:TranscriptionStoreContext ) -> String {
         let audioPart = Self.cleanupFolderName(context.audioFileName)
         return audioPart.appendingPathComponent("pcm_\(context.pcmSamplesHash.prefix(16))")
     }
     
-    func transcriptionPath( for key:String, context:TranscriptonStoreContext ) -> String {
+    func transcriptionPath( for key:String, context:TranscriptionStoreContext ) -> String {
         let subPath = self.subdir(for: context)
         let fileKey = String(key.sha256.prefix(16))
         let transcriptionPath = fullPath.appendingPathComponent(subPath).appendingPathComponent(fileKey)

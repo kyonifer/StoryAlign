@@ -401,10 +401,10 @@ public extension Transcriber {
         let audioLoader = AudioLoaderFactory.audioLoader(for: session )
         logger.log(.debug, "\nBeginning decode of \(audioFile.filePath.lastPathComponent)" )
         let pcmSamples = try await audioLoader.decode(from: audioFile.filePath)
-        logger.log( .debug, "Decode completed -- \(pcmSamples.count) samples")
+        logger.log( .debug, "Decode completed -- \(pcmSamples.count) samples, sha256: \(pcmSamples.sha256)")
         
         if let transcriptionStore = session.transcriptionStore {
-            let transcriptionContext = TranscriptonStoreContext(audioFileName: audioFile.filePath.lastPathComponent, audioFileIndex: audioFile.index, pcmSamplesHash: pcmSamples.sha256, transcriberId: identifier, transcriberConfigHash: config.sha256)
+            let transcriptionContext = TranscriptionStoreContext(audioFileName: audioFile.filePath.lastPathComponent, audioFileIndex: audioFile.index, pcmSamplesHash: pcmSamples.sha256, transcriberId: identifier, transcriberConfigHash: config.sha256)
             do {
                 if let rawTranscription = try await transcriptionStore.fetch(using: transcriptionContext) {
                     progressTracker.updateProgress(for: .transcribe, event: .update, increment: audioFile.duration)

@@ -5,7 +5,7 @@
 
 import Foundation
 
-public struct TranscriptonStoreContext {
+public struct TranscriptionStoreContext {
     public let audioFileName: String
     public let audioFileIndex:Int
     public let pcmSamplesHash:String
@@ -15,18 +15,18 @@ public struct TranscriptonStoreContext {
 
 
 public protocol TranscriptionStore : Sendable {
-    func store(data: Data, key: String, context: TranscriptonStoreContext) async throws
-    func fetch(key: String, context: TranscriptonStoreContext ) async throws -> Data?
+    func store(data: Data, key: String, context: TranscriptionStoreContext) async throws
+    func fetch(key: String, context: TranscriptionStoreContext ) async throws -> Data?
 }
 
 
 extension TranscriptionStore {
-    func buildKey( from context:TranscriptonStoreContext ) -> String {
+    func buildKey( from context:TranscriptionStoreContext ) -> String {
         let key = "v1::\(context.pcmSamplesHash)::transcriberId:\(context.transcriberId)::options:\(context.transcriberConfigHash)"
         return key.sha256
     }
     
-    func fetch( using context:TranscriptonStoreContext ) async throws -> RawTranscription? {
+    func fetch( using context:TranscriptionStoreContext ) async throws -> RawTranscription? {
         let key = self.buildKey(from: context)
         guard let transcriptionData = try await self.fetch(key:key, context: context) else {
             return nil
@@ -36,8 +36,10 @@ extension TranscriptionStore {
         return rawTranscription
     }
     
-    func store( rawTranscription:RawTranscription, using context:TranscriptonStoreContext) async throws {
-        let data = try JSONEncoder().encode(rawTranscription).gzipped()
+    func store( rawTranscription:RawTranscription, using context:TranscriptionStoreContext) async throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let data = try encoder.encode(rawTranscription).gzipped()
         let key = buildKey(from: context)
         try await self.store(data: data, key: key, context: context)
     }
