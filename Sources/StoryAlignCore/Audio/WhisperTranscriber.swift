@@ -551,12 +551,17 @@ class WhisperContextPool {
             //if !Self.pool.isEmpty {
             //return Self.pool.removeFirst()
             //}
+
+            // To workaround whisper bug and M5 cpu.
+            // Fixed in custom 1.8.4-1 patch
+            //setenv("GGML_METAL_TENSOR_DISABLE", "1", 1)
+
             let modelPath = config.modelFile
             let contextParams = WhisperContextParams( config: config)
             session.logger.log( .debug, "Loading whisper model from \(modelPath)")
             let whisperContext = try  WhisperContext(withModelFile: modelPath, params: contextParams, session: session)
             session.logger.log( .debug, "Completed load from \(modelPath)\n\n")
-            
+
             return whisperContext
         }
         return whisperContext
