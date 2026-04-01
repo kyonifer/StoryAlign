@@ -283,6 +283,8 @@ struct FfMpegger {
             if chunk.isEmpty { break }
             fullData.append(chunk)
         }
+        let remaining = handle.readDataToEndOfFile()
+        fullData.append(remaining)
 
         process.waitUntilExit()
 
