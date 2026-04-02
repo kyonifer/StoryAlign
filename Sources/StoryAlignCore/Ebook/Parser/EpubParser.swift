@@ -149,7 +149,6 @@ public extension EpubParser {
         return []
     }
 
-    
     static func extractData( from archive:Archive, path:String ) throws -> Data {
         guard let entry = archive[path] else {
             throw CocoaError(.fileReadNoSuchFile)

@@ -1,11 +1,11 @@
 {
-  "Runtime" : 67.653,
-  "Score" : 99.91,
+  "Runtime" : 31.466,
+  "Score" : 99.84,
   "alignmentConfig" : {
     "audioLoaderType" : "avfoundation",
     "concurrency" : 0,
     "contributors" : [
-      "storyalign v1.2-beta3-dev"
+      "storyalign v1.2.2-dev"
     ],
     "endManifestItemId" : "item19",
     "granularity" : "segment",
@@ -16,15 +16,15 @@
     "chapterSentenceCount" : 1961,
     "exactMatches" : 0,
     "interpolated" : 0,
-    "matchesIgnoringAllPunctuation" : 447,
-    "matchesIgnoringEndsPunctuation" : 264,
+    "matchesIgnoringAllPunctuation" : 427,
+    "matchesIgnoringEndsPunctuation" : 274,
     "missedChapterSentences" : 0,
     "missedChapters" : 0,
-    "nearMatchs" : 710,
-    "recoverable" : 5,
-    "skipped" : 5,
-    "smilSpans" : 3416,
-    "trimmedLeadingMatches" : 535,
+    "nearMatchs" : 719,
+    "recoverable" : 7,
+    "skipped" : 7,
+    "smilSpans" : 3408,
+    "trimmedLeadingMatches" : 534,
     "wordCount" : 32535
   },
   "audioBookDuration" : 12411.04,
@@ -43,7 +43,21 @@
           "duration" : 0.06,
           "pace" : 0.06,
           "transcriptionSentence" : " I",
-          "zscore" : -1.686
+          "zscore" : -2.868
+        }
+      ]
+    },
+    {
+      "chapterId" : "item11",
+      "chapterName" : "IX. The Morlocks",
+      "sentences" : [
+        {
+          "chapterSentence" : "But I had scarce entered this when my light was blown out and in the blackness I could hear the Morlocks rustling like wind among leaves, and pattering like the rain, as they hurried after me. ",
+          "chapterSentenceId" : 93,
+          "duration" : 9.24,
+          "pace" : 0.257,
+          "transcriptionSentence" : " But I had scarce entered this when my light was blown out , and in the blackness I could hear the moorlocks rustling like wind among leaves , and patterning like the rain as they hurried after me.",
+          "zscore" : -3.659
         }
       ]
     }
@@ -54,7 +68,7 @@
   "missingChapterSentences" : [
 
   ],
-  "osVersion" : "macOS 26.3",
+  "osVersion" : "macOS 26.4",
   "rebuiltSentences" : [
 
   ],
@@ -65,27 +79,27 @@
 
   ],
   "stageRunTimes" : {
-    "align" : 12.489,
-    "alignWords" : 0.812,
-    "audio" : 0.823,
-    "epub" : 0.427,
-    "export" : 2.281,
-    "model" : 0.161,
-    "transcribe" : 48.676,
-    "xml" : 1.594
+    "align" : 7.497,
+    "alignWords" : 0.367,
+    "audio" : 0.454,
+    "epub" : 0.125,
+    "export" : 1.441,
+    "model" : 0.095,
+    "transcribe" : 21.259,
+    "xml" : 0.114
   },
-  "toolTitle" : "storyalign v1.2-beta3-dev",
+  "toolTitle" : "storyalign v1.2.2-dev",
   "transcriberConfig" : "{ modelFile:ggml-tiny.en, beamSize:7, dtw:false}",
   "transcriberIdentifier" : "whisper",
   "transcriptionStats" : {
-    "averagePace" : 0.362,
+    "averagePace" : 0.361,
     "avgSecsPerVoiceLen" : 0.083,
-    "endGaps" : 1036,
+    "endGaps" : 990,
     "fastPaceThreshold" : 0.15,
     "fastPaced" : 0,
-    "medianPace" : 0.347,
+    "medianPace" : 0.345,
     "repaired" : 0,
-    "segmentsCount" : 2393,
-    "startGaps" : 201
+    "segmentsCount" : 2340,
+    "startGaps" : 200
   }
 }

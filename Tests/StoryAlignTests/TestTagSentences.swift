@@ -135,20 +135,18 @@ class TagSentencesTests: XCTestCase {
         """
         
         let expected = """
-        <?xml version="1.0" encoding="UTF-8"?>
+        <?xml version="1.0" encoding="utf-8"?>
         <html>
-          <head></head>
           <body>
-            <p><span id="chapter_one-sentence0">Call me <strong>Ishmael</strong>.</span> <span id="chapter_one-sentence1">Some years ago.</span></p>
+            <p>
+              <span id="chapter_one-sentence0">Call me <strong>Ishmael</strong>.</span>
+              <span id="chapter_one-sentence1">Some years ago.</span>
+            </p>
           </body>
         </html>
         """
-        
-        let sentences = try getXHtmlSentences(from: xml)
-        let doc: Document = try SwiftSoup.parse(xml)
-        let result = try xmlTagger.tagAndFormat(sentences: sentences, in: doc, chapterId: "chapter_one")
-        
-        try XCTAssertEqual( normalize(xml: result), normalize(xml:expected) )
+
+        try assertSentenceTags(xml: xml, expected: expected)
     }
     
     func testCanTagMultipleParagraphs() throws {

@@ -24,6 +24,8 @@ test:
 	@echo "*******"
 	@echo "Summary"
 	@echo "*******"
+	@grep "Test skipped" /tmp/test.out | sed 's/.*] ://g'
+	@echo "*******"
 	@grep -B1 "Executed" /tmp/test.out
 	
 install:build-release
