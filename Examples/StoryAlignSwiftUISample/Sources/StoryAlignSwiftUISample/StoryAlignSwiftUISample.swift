@@ -39,8 +39,7 @@ struct ContentView: View {
             Divider()
 
             HStack(spacing: 10) {
-                Text("Transcriber:")
-                Picker("Transcriber", selection: $vm.transcriberKind) {
+                Picker("Transcriber:", selection: $vm.transcriberKind) {
                     Text("SpeechAnalyzer").tag(TranscriberType.speechanalyzer)
                     Text("Whisper").tag(TranscriberType.whisper)
                 }
@@ -49,8 +48,14 @@ struct ContentView: View {
 
             HStack(spacing: 10) {
                 if vm.transcriberKind == .whisper {
-                    Button("Choose Whisper Model…") { vm.beginPick(.model) }
+                    Button("Choose Model") { vm.beginPick(.model) }
                     Text(vm.modelURL?.lastPathComponent ?? "No model selected")
+                }
+            }
+            HStack(spacing: 10) {
+                if vm.transcriberKind == .whisper {
+                    Button("Choose .mlmodelc ZIP") { vm.beginPick(.modelcEncoder) }
+                    Text(vm.modelcEncoderURL?.lastPathComponent ?? "No ML model selected")
                 }
             }
 
@@ -116,12 +121,14 @@ struct ContentView: View {
 //
 @MainActor
 final class AlignmentViewModel: ObservableObject {
-    enum PickKind { case epub, m4b, model }
-    
+    enum PickKind { case epub, m4b, model,modelcEncoder }
+
     @Published var epubURL: URL?
     @Published var m4bURL: URL?
     @Published var modelURL: URL?
-    
+    @Published var modelcEncoderURL: URL?
+
+
     @Published var stageLines: [StageLine] = []
     @Published var isRunning = false
     @Published var statusText: String?
@@ -136,6 +143,7 @@ final class AlignmentViewModel: ObservableObject {
         didSet {
             if transcriberKind != .whisper {
                 modelURL = nil
+                modelcEncoderURL = nil
             }
         }
     }
@@ -180,10 +188,13 @@ extension AlignmentViewModel {
         let epubAccess = epubURL.startAccessingSecurityScopedResource()
         let m4bAccess = m4bURL.startAccessingSecurityScopedResource()
         let modelAccess = modelURL?.startAccessingSecurityScopedResource() ?? false
+        let modelcEncoderAccess = modelcEncoderURL?.startAccessingSecurityScopedResource() ?? false
+
         defer {
             if epubAccess { epubURL.stopAccessingSecurityScopedResource() }
             if m4bAccess { m4bURL.stopAccessingSecurityScopedResource() }
             if modelAccess { modelURL?.stopAccessingSecurityScopedResource() }
+            if modelcEncoderAccess { modelcEncoderURL?.stopAccessingSecurityScopedResource() }
         }
 
         do {
@@ -191,26 +202,43 @@ extension AlignmentViewModel {
                 epubURL: epubURL,
                 audioBookURLs: [m4bURL],
             )
+#if os(iOS)
+            let concurrency = transcriberKind == .speechanalyzer ? 0 : 4
+#else
+            let concurrency = 0
+#endif
 
             let cfg = AlignmentConfig(
                 audioLoaderType: .avfoundation,
-                concurrency: transcriberKind == .speechanalyzer ? 0 : 4,
+                concurrency: concurrency,
                 reportType : .score ,
                 startChapter: nil,
                 endChapter: nil,
                 granularity: .sentence
             )
-            
-            let session = {
+
+            var modelDir: URL? = nil
+
+
+            let session = try {
                 let logger = StderrLogger()
                 switch transcriberKind {
                     case .whisper:
-                        let modelURL = modelURL!
+                        let fm = FileManager.default
+                        let tempDir = fm.temporaryDirectory
+                        modelDir = tempDir.appendingPathComponent("storyalign_models_\(UUID().uuidString.prefix(12))", isDirectory: true)
+                        try fm.createDirectory(at: modelDir!, withIntermediateDirectories: true)
+                        let installedModelURL = modelDir!.appendingPathComponent(modelURL!.lastPathComponent)
+                        try fm.copyItem(at: modelURL!, to: installedModelURL)
+                        if let modelcEncoderURL {
+                            try fm.unzipItem(at: modelcEncoderURL, to: modelDir!, overwrite: true)
+                        }
+
                         return AlignmentSession(
                             request: req,
                             config: cfg,
                             logger: logger,
-                            whisperConfig: WhisperConfig(modelFile: modelURL.path())
+                            whisperConfig: WhisperConfig(modelFile: installedModelURL.path())
                         )
                     case .speechanalyzer:
                         return AlignmentSession(
@@ -222,7 +250,14 @@ extension AlignmentViewModel {
                 }
             }()
 
-            defer { session.cleanup() }
+            defer {
+                session.cleanup()
+                if let modelDir {
+                    if FileManager.default.fileExists(atPath: modelDir.path) {
+                        _ = try? FileManager.default.removeItem(at: modelDir)
+                    }
+                }
+            }
 
             let listener = UIProgressListener(onSnapshot: { [weak self] snap in
                 Task { @MainActor in
@@ -313,6 +348,8 @@ extension AlignmentViewModel {
                 return [UTType(filenameExtension: "m4b") ?? .audio, .audio]
             case .model:
                 return [UTType(filenameExtension: "bin") ?? .data, .data]
+            case .modelcEncoder:
+                return [UTType(filenameExtension: "zeip") ?? .archive, .archive]
             case .none:
                 return [.data]
         }
@@ -341,6 +378,7 @@ extension AlignmentViewModel {
             case .epub: epubURL = url
             case .m4b:  m4bURL = url
             case .model: modelURL = url
+            case .modelcEncoder: modelcEncoderURL = url
         }
     }
     
