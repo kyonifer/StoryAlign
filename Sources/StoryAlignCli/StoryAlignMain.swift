@@ -305,8 +305,8 @@ extension StoryAlignMain {
         let whisperModel = try resolveOrDownload(
             providedPath: storyAlignArgs.whisperModel,
             remoteURLs: [
-                 URL(string:"https://codeberg.org/richwaters/whisper.cpp-static-binaries/releases/download/v1.8.3-static-xcframework/ggml-tiny.en.bin")!,
-                 URL(string:"https://codeberg.org/richwaters/whisper.cpp-static-binaries/releases/download/v1.8.3-static-xcframework/ggml-tiny.en-encoder.mlmodelc.zip")!
+                 URL(string:"https://codeberg.org/richwaters/storyalign-models/releases/download/v1.0.0/ggml-tiny.en.bin")!,
+                 URL(string:"https://codeberg.org/richwaters/storyalign-models/releases/download/v1.0.0/ggml-tiny.en-encoder.mlmodelc.zip")!
             ],
     //                                                              //  column mark
             downloadPrompt:
