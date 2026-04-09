@@ -8,7 +8,9 @@
 
 import Foundation
 import Speech
+import Synchronization
 
+fileprivate let activeRequestsCountMutex = Mutex(0)
 
 public enum SpeechAnalyzerBias: String, Codable, OrderedCaseIterable,Sendable {
     case fast
@@ -70,80 +72,115 @@ public struct SpeechAnalyzerTranscriber : AlignmentSessionProviding, Transcriber
     public static func normalizedLocaleId(_ localeId:String) -> String {
         localeId.replacing("-", with: "_" )
     }
-    
+
     public func transcribe( epub:EpubDocument, audioFile:AudioFile, pcmSamples:[Float32] ) async throws -> RawTranscription {
+        while true {
+            do {
+                return try await transcribeOnce(epub: epub, audioFile: audioFile, pcmSamples: pcmSamples)
+            }
+            catch let err {
+                let nsError = err as NSError
+                if nsError.domain != "SFSpeechErrorDomain" || nsError.code != 16 {
+                    throw err
+                }
+                logger.log(.info, "SpeechAnalyzer limit reached; waiting to retry")
+                try await Task.sleep(for: .seconds(60))
+            }
+        }
+    }
+
+
+    public func transcribeOnce( epub:EpubDocument, audioFile:AudioFile, pcmSamples:[Float32] ) async throws -> RawTranscription {
+        let sha256 = pcmSamples.sha256.prefix(8)
         let transcriber = try await buildTranscriber(for:epub)
-        
+
         let analyzer = SpeechAnalyzer(modules: [transcriber])
-        
+
         let analyzerFormat = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber])?.commonFormat ?? .pcmFormatInt16
         let (stream, cont) = AsyncStream<AnalyzerInput>.makeStream()
         try await analyzer.start(inputSequence: stream)
-        
+
+        let activeRequestsCount = activeRequestsCountMutex.withLock { count in
+            count += 1
+            return count
+        }
+        logger.log(.info, "SpeechAnalyzer active requests: \(activeRequestsCount) + \(sha256)")
+        defer {
+            let activeRequestsCount = activeRequestsCountMutex.withLock { count in
+                count -= 1
+                return count
+            }
+            logger.log(.info, "SpeechAnalyzer active requests: \(activeRequestsCount) - \(sha256)")
+        }
+
         let resultsTask = Task<[TranscriptionSegment], Error> {
             var rawSegments: [TranscriptionSegment] = []
-            
+
             for try await result in transcriber.results {
                 try Task.checkCancellation()
-                
+
                 guard result.isFinal else {
                     continue
                 }
-                
+
                 let tokens = transcriptionTokens(from: result.text)
                 let start = result.range.start.seconds
                 let end = start + result.range.duration.seconds
                 let text = String(result.text.characters)
                 let segment = TranscriptionSegment(text: text, start: start, end: end, audioFile: audioFile, tokens: tokens)
-                
+
                 progressTracker.updateProgress(for: .transcribe, event:.update, increment: segment.duration)
-                
+
                 rawSegments.append(segment)
             }
             return rawSegments
         }
-        
+
         do {
             try await withTaskCancellationHandler {
-                
+
                 let frameSize = 8192 * AudioLoaderPCM.channels
                 var i = 0
-                
+
                 while i < pcmSamples.count {
                     try Task.checkCancellation()
-                    
+
                     let end = min(i + frameSize, pcmSamples.count)
                     let frame = Array(pcmSamples[i..<end])
                     let buf = try pcmBufferFromMonoFloat32(frame, commonFormat: analyzerFormat)
                     cont.yield(AnalyzerInput(buffer: buf))
-                    
+
                     i = end
                 }
                 cont.finish()
                 try await analyzer.finalizeAndFinishThroughEndOfInput()
-                _ = try await resultsTask.value
             }
             onCancel: {
                 cont.finish()
-                Task { await analyzer.cancelAndFinishNow() }
                 resultsTask.cancel()
+                Task {
+                    await analyzer.cancelAndFinishNow()
+                }
             }
+        } catch is CancellationError {
+            cont.finish()
+            resultsTask.cancel()
+            throw CancellationError()
         } catch {
             cont.finish()
-            await analyzer.cancelAndFinishNow()
             resultsTask.cancel()
             throw error
         }
-        
+
         try Task.checkCancellation()
-        
+
         let rawSegments = try await resultsTask.value
-        
+
         let segStr = rawSegments.map { "\($0.start) to \($0.end): \($0.text)" }.joined(separator: "\n")
         logger.log(.debug, "Segments: \(segStr)" )
-        
+
         let rawTranscription = RawTranscription(segments: rawSegments)
-        
+
         return rawTranscription
     }
 
@@ -151,7 +188,7 @@ public struct SpeechAnalyzerTranscriber : AlignmentSessionProviding, Transcriber
         let locale = try await locale(for: epub)
         progressTracker.updateProgress(for: .model, event: .start, item:locale.identifier)
         
-        _ = try await buildTranscriber(for:epub)
+        _ = try await buildTranscriber(for:epub, ensureAssets: true)
         if let lang = epub.metaInfo.language {
             let normalizedLocaleId = Self.normalizedLocaleId(locale.identifier)
             let normalizedLang = Self.normalizedLocaleId(lang)
@@ -168,7 +205,7 @@ public struct SpeechAnalyzerTranscriber : AlignmentSessionProviding, Transcriber
 @available(macOS 26.0, *)
 extension SpeechAnalyzerTranscriber {
 
-    func buildTranscriber( for epub:EpubDocument ) async throws -> SpeechTranscriber {
+    func buildTranscriber( for epub:EpubDocument, ensureAssets:Bool = false ) async throws -> SpeechTranscriber {
         let locale = try await locale(for: epub)
 
         let reportingOptions:Set<SpeechTranscriber.ReportingOption> = speechAnalyzerConfig.bias == .fast ? [.fastResults] : []
@@ -179,10 +216,13 @@ extension SpeechAnalyzerTranscriber {
             reportingOptions: reportingOptions,
             attributeOptions: [.audioTimeRange, .transcriptionConfidence]
         )
-        if let installationRequest = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
-            try await installationRequest.downloadAndInstall()
+        if ensureAssets {
+            logger.log( .debug, "Assest installation req ")
+            if let installationRequest = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
+                try await installationRequest.downloadAndInstall()
+            }
         }
-        
+
         return transcriber
     }
     
