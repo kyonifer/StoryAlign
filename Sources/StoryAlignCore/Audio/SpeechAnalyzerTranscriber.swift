@@ -177,7 +177,7 @@ extension SpeechAnalyzerTranscriber {
             locale: locale,
             transcriptionOptions: [],
             reportingOptions: reportingOptions,
-            attributeOptions: [.audioTimeRange]
+            attributeOptions: [.audioTimeRange, .transcriptionConfidence]
         )
         if let installationRequest = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
             try await installationRequest.downloadAndInstall()
