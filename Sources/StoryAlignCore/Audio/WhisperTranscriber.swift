@@ -513,19 +513,16 @@ final class WhisperContextParams : @unchecked Sendable {
         paramsPtr.pointee
     }
     
-    init( config:WhisperConfig) {
+    init( config:WhisperConfig ) {
         paramsPtr = whisper_context_default_params_by_ref()!
         //var params = paramsPtr.pointee
-        
+
+        paramsPtr.pointee.flash_attn = true
+        paramsPtr.pointee.use_gpu    = true;
+
 #if targetEnvironment(simulator)
         paramsPtr.pointee.use_gpu = false
-        print("Running on the simulator, using CPU")
-#else
-        paramsPtr.pointee.flash_attn = true
 #endif
-
-        paramsPtr.pointee.use_gpu    = true;
-        paramsPtr.pointee.flash_attn = true;
 
         if config.dtw {
             paramsPtr.pointee.flash_attn = false;
