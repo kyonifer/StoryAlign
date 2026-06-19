@@ -38,12 +38,14 @@ struct ContentView: View {
 
             Divider()
 
-            HStack(spacing: 10) {
-                Picker("Transcriber:", selection: $vm.transcriberKind) {
-                    Text("SpeechAnalyzer").tag(TranscriberType.speechanalyzer)
-                    Text("Whisper").tag(TranscriberType.whisper)
+            if AlignmentViewModel.hasSpeechAnalyzer {
+                HStack(spacing: 10) {
+                    Picker("Transcriber:", selection: $vm.transcriberKind) {
+                        Text("SpeechAnalyzer").tag(TranscriberType.speechanalyzer)
+                        Text("Whisper").tag(TranscriberType.whisper)
+                    }
+                    .pickerStyle(.segmented)
                 }
-                .pickerStyle(.segmented)
             }
 
             HStack(spacing: 10) {
@@ -138,8 +140,15 @@ final class AlignmentViewModel: ObservableObject {
     
     @Published var isPicking = false
     private var pickKind: PickKind?
-    
-    @Published var transcriberKind: TranscriberType = .speechanalyzer {
+
+    static var hasSpeechAnalyzer: Bool {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            return true
+        }
+        return false
+    }
+
+    @Published var transcriberKind: TranscriberType  = hasSpeechAnalyzer ? .speechanalyzer : .whisper {
         didSet {
             if transcriberKind != .whisper {
                 modelURL = nil
@@ -349,7 +358,7 @@ extension AlignmentViewModel {
             case .model:
                 return [UTType(filenameExtension: "bin") ?? .data, .data]
             case .modelcEncoder:
-                return [UTType(filenameExtension: "zeip") ?? .archive, .archive]
+                return [UTType(filenameExtension: "zip") ?? .archive, .archive]
             case .none:
                 return [.data]
         }

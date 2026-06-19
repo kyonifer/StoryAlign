@@ -51,7 +51,7 @@ public struct SpeechAnalyzerTranscriberFactory : TranscriberFactory {
     }
     
     public func transcriber( session:AlignmentSession ) throws -> Transcriber {
-        if #available(macOS 26.0, *) {
+        if #available(macOS 26.0, iOS 26.0, *) {
             return SpeechAnalyzerTranscriber(session: session, speechAnalyzerConfig: speechAnalyzerConfig)
         }
         throw StoryAlignError("Speech Analyzer not available on this version of macOS")
@@ -62,7 +62,7 @@ public struct SpeechAnalyzerTranscriberFactory : TranscriberFactory {
 
 /// transcriber that uses Apple's SpeechAnalyzer framework
 ///
-@available(macOS 26.0, *)
+@available(macOS 26.0, iOS 26.0, *)
 public struct SpeechAnalyzerTranscriber : AlignmentSessionProviding, Transcriber {
     public let session:AlignmentSession
     public let identifier = TranscriberType.speechanalyzer.rawValue
@@ -202,7 +202,7 @@ public struct SpeechAnalyzerTranscriber : AlignmentSessionProviding, Transcriber
 }
 
 
-@available(macOS 26.0, *)
+@available(macOS 26.0, iOS 26.0, *)
 extension SpeechAnalyzerTranscriber {
 
     func buildTranscriber( for epub:EpubDocument, ensureAssets:Bool = false ) async throws -> SpeechTranscriber {

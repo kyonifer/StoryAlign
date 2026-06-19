@@ -7,7 +7,7 @@ let package = Package(
     name: "StoryAlign",
     platforms: [
         .macOS(.v15),
-        .iOS( .v26)
+        .iOS( .v18)
     ],
     products: [
         .library(
