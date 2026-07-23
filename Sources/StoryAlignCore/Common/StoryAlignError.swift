@@ -7,12 +7,15 @@
 import Foundation
 
 
-struct StoryAlignError: Error, CustomStringConvertible {
+struct StoryAlignError: LocalizedError, CustomStringConvertible {
     let message: String
+    let recoverySuggestion: String?
 
-    init(_ message: String) {
+    init(_ message: String, recoverySuggestion: String? = nil) {
         self.message = message
+        self.recoverySuggestion = recoverySuggestion
     }
 
     var description: String { message }
+    var errorDescription: String? { message }
 }
