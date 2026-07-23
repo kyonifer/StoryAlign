@@ -364,6 +364,7 @@ public protocol TranscriberConfig : Sendable {
 public protocol Transcriber : Sendable, AlignmentSessionProviding {
     var identifier:String { get }
     var config:TranscriberConfig { get }
+    func transcribe( epub:EpubDocument, audioBook:AudioBook ) async throws -> [RawTranscription] ;
     func transcribe(epub:EpubDocument, audioFile:AudioFile) async throws -> RawTranscription
     func transcribe(epub:EpubDocument, audioFile:AudioFile, pcmSamples:[Float32]) async throws -> RawTranscription
     func buildTranscription( from rawTranscription:RawTranscription ) throws -> Transcription
@@ -377,8 +378,11 @@ public protocol TranscriberFactory : Sendable {
 }
 
 public extension Transcriber {
-
     func transcribe( epub:EpubDocument, audioBook:AudioBook ) async throws -> [RawTranscription] {
+        return try await doTranscribe( epub: epub, audioBook: audioBook )
+    }
+
+    func doTranscribe( epub:EpubDocument, audioBook:AudioBook ) async throws -> [RawTranscription] {
         try Task.checkCancellation()
 
         try await warmupModel( epub: epub, audioBook: audioBook)

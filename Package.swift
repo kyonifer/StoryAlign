@@ -32,7 +32,8 @@ let package = Package(
                 "WhisperFramework",
             ],
             swiftSettings: [
-                .enableExperimentalFeature("Extern")
+                .enableExperimentalFeature("Extern"),
+                .define("OS_HAS_HARD_MEMORY_LIMIT", .when(platforms: [.iOS, .watchOS, .tvOS, .visionOS]))
             ],
             linkerSettings: [
                 .linkedFramework("CoreML"),

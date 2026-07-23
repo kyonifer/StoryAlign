@@ -211,11 +211,8 @@ extension AlignmentViewModel {
                 epubURL: epubURL,
                 audioBookURLs: [m4bURL],
             )
-#if os(iOS)
-            let concurrency = transcriberKind == .speechanalyzer ? 0 : 4
-#else
+
             let concurrency = 0
-#endif
 
             let cfg = AlignmentConfig(
                 audioLoaderType: .avfoundation,
@@ -230,7 +227,7 @@ extension AlignmentViewModel {
 
 
             let session = try {
-                let logger = StderrLogger()
+                let logger = StderrLogger( minimumLevel: .info )
                 switch transcriberKind {
                     case .whisper:
                         let fm = FileManager.default
