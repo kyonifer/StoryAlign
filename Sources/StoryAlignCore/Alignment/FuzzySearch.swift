@@ -234,8 +234,8 @@ struct NGramIndex {
             charOffsets.append(offset)
             offset += w.count + 1
         }
-        for i in 0...words.count - ngramSize {
-            let gram = words[i..<i+ngramSize].joined(separator: " ")
+        for i in 0...max(0,words.count - ngramSize) {
+            let gram = words[i..<min(words.count,(i+ngramSize))].joined(separator: " ")
             idx[gram, default: []].append(charOffsets[i])
         }
         self.index = idx
