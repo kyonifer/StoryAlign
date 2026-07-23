@@ -15,7 +15,7 @@ struct FfAudioLoader : AudioLoader {
 
     func decode(from fileURL: URL) async throws -> [Float] {
         let audioData = try await FfMpegger(session: session).run(withArguments: [
-            "-i", fileURL.path,
+            "-i", fileURL.path(percentEncoded: false),
             "-f", "f32le",
             "-acodec", "pcm_f32le",
             "-ac", "\(AudioLoaderPCM.channels)",
@@ -47,10 +47,10 @@ struct FfAudioLoader : AudioLoader {
             "-to",
             "\(audioFileInfo.endTmeInterval)",
             "-i",
-            url.path(),
+            url.path(percentEncoded: false),
             "-c:a",
             "copy",
-            audioFileInfo.filePath.path()
+            audioFileInfo.filePath.path(percentEncoded: false)
         ]
         
         try await FfMpegger(session: session).run(withArguments: args)
@@ -60,7 +60,7 @@ struct FfAudioLoader : AudioLoader {
     func getTrackInfo( from url:URL ) async throws -> FfmpegTrackInfo {
         let ffTrackInfo:FfmpegTrackInfo = try await FfProber().run(withArguments: [
             "-i",
-            url.absoluteString,
+            url.path(percentEncoded: false),
             "-show_format",
             "-of",
             "json",
@@ -73,8 +73,6 @@ struct FfAudioLoader : AudioLoader {
     }
     
     func getChapters( from url:URL ) async throws -> [ChapterInfo] {
-        
-
         if url.pathExtension == "mp3" {
             let bookInfo = try await getTrackInfo(from: url)
             let title = bookInfo.format.tags?.title ?? url.lastPathComponent
@@ -90,7 +88,7 @@ struct FfAudioLoader : AudioLoader {
 
         let ffChapters:FfmpegChapters = try await FfProber().run(withArguments: [
             "-i",
-            url.absoluteString,
+            url.path(percentEncoded: false),
             "-show_chapters",
             "-of",
             "json"
