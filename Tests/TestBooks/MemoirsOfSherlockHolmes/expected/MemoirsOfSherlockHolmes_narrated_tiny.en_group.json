@@ -1,28 +1,29 @@
 {
-  "Runtime" : 91.044,
-  "Score" : 99.1,
+  "Runtime" : 89.469,
+  "Score" : 99.07,
   "alignmentConfig" : {
     "audioLoaderType" : "avfoundation",
     "concurrency" : 0,
     "contributors" : [
-      "storyalign v1.2.2-dev"
+      "storyalign v1.2.5-dev"
     ],
     "granularity" : "group",
     "reportType" : "json"
   },
   "alignmentStats" : {
     "chapterSentenceCount" : 6284,
-    "exactMatches" : 12,
-    "interpolated" : 4,
-    "matchesIgnoringAllPunctuation" : 1325,
-    "matchesIgnoringEndsPunctuation" : 1109,
+    "exactMatches" : 10,
+    "interpolated" : 5,
+    "lemmaMatchs" : 116,
+    "matchesIgnoringAllPunctuation" : 1336,
+    "matchesIgnoringEndsPunctuation" : 1108,
     "missedChapterSentences" : 27,
     "missedChapters" : 2,
-    "nearMatchs" : 1942,
-    "recoverable" : 79,
-    "skipped" : 83,
-    "smilSpans" : 54460,
-    "trimmedLeadingMatches" : 1786,
+    "nearMatchs" : 1825,
+    "recoverable" : 72,
+    "skipped" : 77,
+    "smilSpans" : 54428,
+    "trimmedLeadingMatches" : 1785,
     "wordCount" : 95461
   },
   "audioBookDuration" : 38158.63,
@@ -32,16 +33,30 @@
   "epubURL" : "file:.\/Tests\/TestBooks\/MemoirsOfSherlockHolmes\/MemoirsOfSherlockHolmes.epub",
   "fastPaceSentences" : [
     {
-      "chapterId" : "the-yellow-face.xhtml",
-      "chapterName" : "The Yellow Face",
+      "chapterId" : "silver-blaze.xhtml",
+      "chapterName" : "Silver Blaze",
       "sentences" : [
         {
-          "chapterSentence" : "Few men were capable of greater muscular effort, and he was undoubtedly one of the finest boxers of his weight that I have ever seen; but he looked upon aimless bodily exertion as a waste of energy, and he seldom bestirred himself save when there was some professional object to be served. ",
-          "chapterSentenceId" : 6,
-          "duration" : 17.915,
-          "pace" : 0.345,
-          "transcriptionSentence" : " Few men were capable of greater muscular effort , and he was undoubtedly one of the finest boxes of his weight that I have ever seen , but he looked upon aimless bodily exertion as a waste of energy , and he seldom bisturbed himself save when there was some professional object to be served.",
-          "zscore" : -4.042
+          "chapterSentence" : "Simpson beat out the trainer’s brains with his heavy stick without receiving any injury from the small knife which Straker used in self-defence, and then the thief either led the horse on to some secret hiding-place, or else it may have bolted during the struggle, and be now wandering out on the moors. ",
+          "chapterSentenceId" : 157,
+          "duration" : 19.24,
+          "pace" : 0.363,
+          "transcriptionSentence" : " Simpson beat out the trainer's brains with his heavy stick without receiving any injury from the small knife which Strikger used in self-defense , and then the thief either led the horse on to some secret hiding place or else it may have bolted during the struggle and be now wandering out on the moors.",
+          "zscore" : -6.346
+        }
+      ]
+    },
+    {
+      "chapterId" : "the-stockbrokers-clerk.xhtml",
+      "chapterName" : "The Stockbroker’s Clerk",
+      "sentences" : [
+        {
+          "chapterSentence" : "“ ‘A hundred and four.",
+          "chapterSentenceId" : 141,
+          "duration" : 0.12,
+          "pace" : 0.03,
+          "transcriptionSentence" : "?",
+          "zscore" : -3.595
         }
       ]
     },
@@ -50,12 +65,20 @@
       "chapterName" : "The Gloria Scott",
       "sentences" : [
         {
+          "chapterSentence" : "“ ‘Anything else?’",
+          "chapterSentenceId" : 61,
+          "duration" : 0.25,
+          "pace" : 0.125,
+          "transcriptionSentence" : "[_MISSING_TIMESTAMP_IDENTIFIER_]",
+          "zscore" : -3.27
+        },
+        {
           "chapterSentence" : "A splintered boat and a number of crates and fragments of spars rising and falling on the waves showed us where the vessel had foundered; but there was no sign of life, and we had turned away in despair when we heard a cry for help, and saw at some distance a piece of wreckage with a man lying stretched across it. ",
           "chapterSentenceId" : 412,
-          "duration" : 20.795,
-          "pace" : 0.335,
-          "transcriptionSentence" : " splintered boat and a number of crates and fragments of spars rising and falling on the waves showed us where the vessel had foundered , but there was no sign of life , and we had turned away in despair when we heard a cry for help and saw at some distance a piece of wreckage with a man lying stretched to cross it.",
-          "zscore" : -8.834
+          "duration" : 20.91,
+          "pace" : 0.337,
+          "transcriptionSentence" : " A splintered boat and a number of crates and fragments of spars rising and falling on the waves showed us where the vessel had foundered , but there was no sign of life , and we had turned away in despair when we heard a cry for help , and saw at some distance a piece of wreckage with a man lying stretched to cross it.",
+          "zscore" : -7.922
         }
       ]
     },
@@ -64,26 +87,34 @@
       "chapterName" : "The Reigate Puzzle",
       "sentences" : [
         {
-          "chapterSentence" : "Fifty pounds was quite enough, I thought.”",
-          "chapterSentenceId" : 273,
-          "duration" : 0.18,
-          "pace" : 0.026,
-          "transcriptionSentence" : " \"",
-          "zscore" : -5.026
+          "chapterSentence" : "Mr. ",
+          "chapterSentenceId" : 97,
+          "duration" : 0.13,
+          "pace" : 0.13,
+          "transcriptionSentence" : " Mr.",
+          "zscore" : -2.112
+        },
+        {
+          "chapterSentence" : "“Mr. ",
+          "chapterSentenceId" : 146,
+          "duration" : 0.135,
+          "pace" : 0.135,
+          "transcriptionSentence" : " Mr.",
+          "zscore" : -2.256
         }
       ]
     },
     {
-      "chapterId" : "the-crooked-man.xhtml",
-      "chapterName" : "The Crooked Man",
+      "chapterId" : "the-resident-patient.xhtml",
+      "chapterName" : "The Resident Patient",
       "sentences" : [
         {
-          "chapterSentence" : "The Colonel had been sitting in the dining-room, but hearing that his wife had returned he joined her in the morning-room. ",
-          "chapterSentenceId" : 118,
-          "duration" : 5.96,
-          "pace" : 0.284,
-          "transcriptionSentence" : " The Colonel had been sitting in the dining-room , but hearing that his wife had returned he joined her in the morning-room.",
-          "zscore" : -3.747
+          "chapterSentence" : "said he.",
+          "chapterSentenceId" : 67,
+          "duration" : 0.118,
+          "pace" : 0.059,
+          "transcriptionSentence" : "I",
+          "zscore" : -2.576
         }
       ]
     },
@@ -94,18 +125,10 @@
         {
           "chapterSentence" : "“ ‘You’re only wasting your time, sir, and every minute now is of importance,’ cried the commissionnaire; ‘take my word for it that my old woman has nothing to do with it, and come down to the other end of the street. ",
           "chapterSentenceId" : 220,
-          "duration" : 12.335,
-          "pace" : 0.301,
-          "transcriptionSentence" : " You're only wasting your time , sir , and every minute now is of importance. Cried to commission air. Take my word for it that my old woman has nothing to do with it , and come down to the the other end of the street.",
-          "zscore" : -3.24
-        },
-        {
-          "chapterSentence" : "“Hum! ",
-          "chapterSentenceId" : 887,
-          "duration" : 0.11,
-          "pace" : 0.11,
-          "transcriptionSentence" : " I",
-          "zscore" : -2.432
+          "duration" : 12.306,
+          "pace" : 0.3,
+          "transcriptionSentence" : " You're only wasting your time , sir , and every minute now is of importance. Cried to commission air. Take my word for it that my old woman has nothing to do with it. down to the other end of the street.",
+          "zscore" : -3.098
         }
       ]
     }
@@ -152,7 +175,7 @@
       ]
     }
   ],
-  "osVersion" : "macOS 26.4",
+  "osVersion" : "26.6.2",
   "rebuiltSentences" : [
     {
       "chapterId" : "the-reigate-puzzle.xhtml",
@@ -161,23 +184,23 @@
         {
           "chapterSentence" : "Holmes took up the scrap of paper, a facsimile of which is here reproduced.",
           "chapterSentenceId" : 130,
-          "duration" : 5.191,
-          "pace" : 0.371,
-          "transcriptionSentence" : " Holmes took up the scrap of paper , a facsimile of which is here reproduced."
+          "duration" : 5.228,
+          "pace" : 0.373,
+          "transcriptionSentence" : " took up the scrap of paper , a facsimile of which is here reproduced."
         },
         {
           "chapterSentence" : "at quarter to twelve learn what maybe",
           "chapterSentenceId" : 131,
-          "duration" : 2.476,
-          "pace" : 0.354,
+          "duration" : 2.493,
+          "pace" : 0.356,
           "transcriptionSentence" : "[_MISSING_TIMESTAMP_IDENTIFIER_]"
         },
         {
           "chapterSentence" : "“Presuming that it is an appointment,” continued the Inspector, “it is of course a conceivable theory that this William Kirwan⁠—though he had the reputation of being an honest man, may have been in league with the thief. ",
           "chapterSentenceId" : 132,
-          "duration" : 15.093,
-          "pace" : 0.397,
-          "transcriptionSentence" : " Presuming that it is an appointment continued the inspector. It is , of course , a conceivable theory that this William Kerwin , though he had the reputation of being an honest man , may may have been in lead with the thief ;"
+          "duration" : 15.199,
+          "pace" : 0.4,
+          "transcriptionSentence" : " Presuming that it is an appointment continued the inspector , it is , of course , a conceivable theory that this William Kerwin , though he had the reputation of being an honest man , may have been in lead with the thief."
         }
       ]
     }
@@ -193,10 +216,10 @@
         {
           "chapterSentence" : "There was a box of vestas, two inches of tallow candle, an A.D.P. brier-root pipe, a pouch of sealskin with half an ounce of long-cut Cavendish, a silver watch with a gold chain, five sovereigns in gold, an aluminum pencil-case, a few papers, and an ivory-handled knife with a very delicate, inflexible blade marked Weiss & Co., London.",
           "chapterSentenceId" : 242,
-          "duration" : 31.76,
-          "pace" : 0.557,
-          "transcriptionSentence" : " There was a box of vestas , two inches of tallow candle , an ADP briar root pipe , a pouch of seal skin , with half an ounce of long-cut cavendish , a silver watch with a gold chain , five sovereigns in gold , an aluminium pencil case , a few papers , and an ivory-handled knife with a very delicate , inflexible blade marked \" wicing company \" London.",
-          "zscore" : 37.661
+          "duration" : 31.8,
+          "pace" : 0.558,
+          "transcriptionSentence" : " There was a box of vestas , two inches of tallow candle , an ADP Briar root pipe , a pouch of seal skin , with half an ounce of long-cut cavendish , a silver watch with a gold chain , five sovereigns in gold , an aluminium pencil case , a few papers , and an ivory-handled knife with a very delicate , inflexible blade marked \" wicing company \" London.",
+          "zscore" : 55.903
         }
       ]
     },
@@ -205,12 +228,20 @@
       "chapterName" : "The Cardboard Box",
       "sentences" : [
         {
+          "chapterSentence" : "“The case,” said Sherlock Holmes as we chatted over our cigars that night in our rooms at Baker Street, “is one where, as in the investigations which you have chronicled under the names of ‘A Study in Scarlet’ and of ‘The Sign of Four,’ we have been compelled to reason backward from effects to causes. ",
+          "chapterSentenceId" : 299,
+          "duration" : 23.92,
+          "pace" : 0.435,
+          "transcriptionSentence" : " \" The case ,\" said Sherlock Holmes , as we chatted over our cigars that night , in our rooms at Baker Street , \" is one where , as in the investigations which you have chronicled under the names of a study in Scarlet and of the sign of four , we have been compelled to reason backwards from effects to causes.",
+          "zscore" : 16.069
+        },
+        {
           "chapterSentence" : "“In the first place, her sister’s name was Sarah, and her address had until recently been the same, so that it was quite obvious how the mistake had occurred and for whom the packet was meant. ",
           "chapterSentenceId" : 337,
-          "duration" : 32.33,
-          "pace" : 0.898,
-          "transcriptionSentence" : " In the first place her sister's name was Sarah , and her address had until recently been the same , so that it was quite obvious how the mistake had occurred , and for whom the packet was meant.",
-          "zscore" : 20.853
+          "duration" : 32.24,
+          "pace" : 0.896,
+          "transcriptionSentence" : " In the first place , her sister's name was Sarah , and her address had until recently been the same , so that it was quite obvious how the mistake had occurred and for whom the packet was met.",
+          "zscore" : 20.742
         }
       ]
     },
@@ -221,18 +252,18 @@
         {
           "chapterSentence" : "He sank back into the state of intense and silent thought from which he had emerged; but it seemed to me, accustomed as I was to his every mood, that some new possibility had dawned suddenly upon him.",
           "chapterSentenceId" : 465,
-          "duration" : 27.354,
-          "pace" : 0.72,
-          "transcriptionSentence" : " He sank back into the state of intense and silent thought from which he had emerged , but it seemed to me that custom as I was to his every mood that some new possibility had dawned suddenly upon him.",
-          "zscore" : 14.328
+          "duration" : 27.334,
+          "pace" : 0.719,
+          "transcriptionSentence" : " He sank back into the state of intense and silent thought from which he had emerged , but it seemed to me a custom as I was to his every mood that some new possibility had dawned suddenly upon him.",
+          "zscore" : 14.301
         },
         {
           "chapterSentence" : "It was twenty past three when we reached our terminus, and after a hasty luncheon at the buffet we pushed on at once to Scotland Yard. ",
           "chapterSentenceId" : 466,
-          "duration" : 42.86,
-          "pace" : 1.648,
-          "transcriptionSentence" : " It was twenty-past three when we reached our terminus , and after a hasty luncheon at the buffet we pushed on it once to Scott and Yard.",
-          "zscore" : 34.761
+          "duration" : 42.88,
+          "pace" : 1.649,
+          "transcriptionSentence" : " It was twenty-past three when we reached our terminus , and after a hasty luncheon at the buffet we pushed on it once to scot and yard.",
+          "zscore" : 35.988
         }
       ]
     },
@@ -243,36 +274,36 @@
         {
           "chapterSentence" : "‘On the 23rd you incommoded me; by the middle of February I was seriously inconvenienced by you; at the end of March I was absolutely hampered in my plans; and now, at the close of April, I find myself placed in such a position through your continual persecution that I am in positive danger of losing my liberty. ",
           "chapterSentenceId" : 125,
-          "duration" : 26.91,
-          "pace" : 0.464,
-          "transcriptionSentence" : " twenty-third you encomoted me. By the middle of February I was seriously inconvenienced by you. At the end of March I was absolutely hampered in my plans , and now , at the close of April , I find myself placed in such a position through your continual persecution , that I am Even in positive danger of losing my liberty",
-          "zscore" : 36.092
+          "duration" : 27.035,
+          "pace" : 0.466,
+          "transcriptionSentence" : " on the twenty-third you encomoted me. By the middle of February I was seriously inconvenienced by you. At the end of March I was absolutely hampered in my plans , and now , at the close of April , I find myself placed in such a position through your continual persecution that I am in positive danger of losing my liberty.",
+          "zscore" : 36.076
         }
       ]
     }
   ],
   "stageRunTimes" : {
-    "align" : 20.114,
-    "alignWords" : 1.32,
+    "align" : 18.009,
+    "alignWords" : 0.632,
     "audio" : 0.003,
-    "epub" : 0.513,
-    "export" : 4.674,
-    "model" : 0.096,
-    "transcribe" : 62.307,
-    "xml" : 1.506
+    "epub" : 0.515,
+    "export" : 4.406,
+    "model" : 0.079,
+    "transcribe" : 63.727,
+    "xml" : 1.59
   },
-  "toolTitle" : "storyalign v1.2.2-dev",
+  "toolTitle" : "storyalign v1.2.5-dev",
   "transcriberConfig" : "{ modelFile:ggml-tiny.en, beamSize:7, dtw:false}",
   "transcriberIdentifier" : "whisper",
   "transcriptionStats" : {
-    "averagePace" : 0.388,
-    "avgSecsPerVoiceLen" : 0.092,
-    "endGaps" : 2710,
+    "averagePace" : 0.386,
+    "avgSecsPerVoiceLen" : 0.091,
+    "endGaps" : 2658,
     "fastPaceThreshold" : 0.15,
-    "fastPaced" : 2,
-    "medianPace" : 0.367,
+    "fastPaced" : 0,
+    "medianPace" : 0.365,
     "repaired" : 0,
-    "segmentsCount" : 7405,
-    "startGaps" : 988
+    "segmentsCount" : 7436,
+    "startGaps" : 978
   }
 }

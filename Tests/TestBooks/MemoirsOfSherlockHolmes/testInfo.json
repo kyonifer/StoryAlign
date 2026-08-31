@@ -6,7 +6,8 @@
     {
       "modelName": "ggml-tiny.en.bin",
       "granularity": "group",
-      "expectedSha256": "61919fd862349a8ba6bea20cec3e78f85b7f8e9adc93e244e34a1feb2c731bb7"
+      "expectedSha256": "9046784ea9342ffd0231c367b8c9ce9bf5d3d731d94225d9ae1f16f71f2f2117",
+      "expectedSha256_Xcode": "9046784ea9342ffd0231c367b8c9ce9bf5d3d731d94225d9ae1f16f71f2f2117"
     }
   ]
 }

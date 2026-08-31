@@ -1,11 +1,11 @@
 {
-  "Runtime" : 31.466,
-  "Score" : 99.84,
+  "Runtime" : 33.457,
+  "Score" : 99.78,
   "alignmentConfig" : {
     "audioLoaderType" : "avfoundation",
     "concurrency" : 0,
     "contributors" : [
-      "storyalign v1.2.2-dev"
+      "storyalign v1.2.5-dev"
     ],
     "endManifestItemId" : "item19",
     "granularity" : "segment",
@@ -14,17 +14,18 @@
   },
   "alignmentStats" : {
     "chapterSentenceCount" : 1961,
-    "exactMatches" : 0,
-    "interpolated" : 0,
-    "matchesIgnoringAllPunctuation" : 427,
-    "matchesIgnoringEndsPunctuation" : 274,
+    "exactMatches" : 1,
+    "interpolated" : 1,
+    "lemmaMatchs" : 20,
+    "matchesIgnoringAllPunctuation" : 420,
+    "matchesIgnoringEndsPunctuation" : 264,
     "missedChapterSentences" : 0,
     "missedChapters" : 0,
-    "nearMatchs" : 719,
-    "recoverable" : 7,
-    "skipped" : 7,
-    "smilSpans" : 3408,
-    "trimmedLeadingMatches" : 534,
+    "nearMatchs" : 677,
+    "recoverable" : 4,
+    "skipped" : 5,
+    "smilSpans" : 3406,
+    "trimmedLeadingMatches" : 574,
     "wordCount" : 32535
   },
   "audioBookDuration" : 12411.04,
@@ -34,16 +35,30 @@
   "epubURL" : "file:.\/Tests\/TestBooks\/epub2\/The_Time_Machine\/The_Time_Machine.epub",
   "fastPaceSentences" : [
     {
-      "chapterId" : "item6",
-      "chapterName" : "IV. Time Travelling",
+      "chapterId" : "item7",
+      "chapterName" : "V. In the Golden Age",
       "sentences" : [
         {
-          "chapterSentence" : "> ",
-          "chapterSentenceId" : 2,
-          "duration" : 0.06,
-          "pace" : 0.06,
-          "transcriptionSentence" : " I",
-          "zscore" : -2.868
+          "chapterSentence" : "There were, perhaps, a couple of hundred people dining in the hall, and most of them, seated as near to me as they could come, were watching me with interest, their little eyes shining over the fruit they were eating. ",
+          "chapterSentenceId" : 64,
+          "duration" : 11.78,
+          "pace" : 0.295,
+          "transcriptionSentence" : " There were perhaps a couple of hundred people dining in the hall , and most of them seated as near to me as they could come , were watching me with interest , that it lies shining over their fruit they were eating.",
+          "zscore" : -3.083
+        }
+      ]
+    },
+    {
+      "chapterId" : "item9",
+      "chapterName" : "VII. A Sudden Shock",
+      "sentences" : [
+        {
+          "chapterSentence" : " “I saw the heads of two orange-clad people coming through the bushes and under some blossom-covered apple-trees towards me. ",
+          "chapterSentenceId" : 103,
+          "duration" : 6.24,
+          "pace" : 0.328,
+          "transcriptionSentence" : " I saw the heads of two orange-clad people coming through the bushes and under some blossom-covered apple trees towards me.",
+          "zscore" : -3.151
         }
       ]
     },
@@ -52,12 +67,12 @@
       "chapterName" : "IX. The Morlocks",
       "sentences" : [
         {
-          "chapterSentence" : "But I had scarce entered this when my light was blown out and in the blackness I could hear the Morlocks rustling like wind among leaves, and pattering like the rain, as they hurried after me. ",
-          "chapterSentenceId" : 93,
-          "duration" : 9.24,
-          "pace" : 0.257,
-          "transcriptionSentence" : " But I had scarce entered this when my light was blown out , and in the blackness I could hear the moorlocks rustling like wind among leaves , and patterning like the rain as they hurried after me.",
-          "zscore" : -3.659
+          "chapterSentence" : "But I had my hand on the climbing bars now, and, kicking violently, I disengaged myself from the clutches of the Morlocks, and was speedily clambering up the shaft, while they stayed peering and blinking up at me: all but one little wretch who followed me for some way, and well-nigh secured my boot as a trophy. ",
+          "chapterSentenceId" : 102,
+          "duration" : 17.04,
+          "pace" : 0.299,
+          "transcriptionSentence" : " But I had my hand on the climbing bars now , and kicking violently , I disengaged myself from the clutches of the mollocks , and was speedily clambering up the shaft , while they stayed peering and blinking up at me. but one little wretch who followed me for some way , and well nice secured my boot as a trophy.",
+          "zscore" : -4.124
         }
       ]
     }
@@ -68,7 +83,7 @@
   "missingChapterSentences" : [
 
   ],
-  "osVersion" : "macOS 26.4",
+  "osVersion" : "26.6.2",
   "rebuiltSentences" : [
 
   ],
@@ -79,27 +94,27 @@
 
   ],
   "stageRunTimes" : {
-    "align" : 7.497,
-    "alignWords" : 0.367,
-    "audio" : 0.454,
-    "epub" : 0.125,
-    "export" : 1.441,
-    "model" : 0.095,
-    "transcribe" : 21.259,
-    "xml" : 0.114
+    "align" : 6.477,
+    "alignWords" : 0.134,
+    "audio" : 0.508,
+    "epub" : 0.116,
+    "export" : 1.439,
+    "model" : 0.084,
+    "transcribe" : 24.471,
+    "xml" : 0.118
   },
-  "toolTitle" : "storyalign v1.2.2-dev",
+  "toolTitle" : "storyalign v1.2.5-dev",
   "transcriberConfig" : "{ modelFile:ggml-tiny.en, beamSize:7, dtw:false}",
   "transcriberIdentifier" : "whisper",
   "transcriptionStats" : {
-    "averagePace" : 0.361,
+    "averagePace" : 0.363,
     "avgSecsPerVoiceLen" : 0.083,
-    "endGaps" : 990,
+    "endGaps" : 967,
     "fastPaceThreshold" : 0.15,
     "fastPaced" : 0,
-    "medianPace" : 0.345,
+    "medianPace" : 0.344,
     "repaired" : 0,
-    "segmentsCount" : 2340,
-    "startGaps" : 200
+    "segmentsCount" : 2373,
+    "startGaps" : 204
   }
 }

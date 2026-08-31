@@ -1,11 +1,11 @@
 {
-  "Runtime" : 37.176,
-  "Score" : 41.86,
+  "Runtime" : 44.929,
+  "Score" : 41.95,
   "alignmentConfig" : {
     "audioLoaderType" : "avfoundation",
     "concurrency" : 0,
     "contributors" : [
-      "storyalign v1.2.1-dev"
+      "storyalign v1.2.5-dev"
     ],
     "granularity" : "phrase",
     "granularityExpansion" : {
@@ -18,16 +18,17 @@
   "alignmentStats" : {
     "chapterSentenceCount" : 3968,
     "exactMatches" : 1,
-    "interpolated" : 12,
-    "matchesIgnoringAllPunctuation" : 314,
-    "matchesIgnoringEndsPunctuation" : 303,
+    "interpolated" : 2,
+    "lemmaMatchs" : 16,
+    "matchesIgnoringAllPunctuation" : 311,
+    "matchesIgnoringEndsPunctuation" : 274,
     "missedChapterSentences" : 0,
     "missedChapters" : 0,
-    "nearMatchs" : 679,
-    "recoverable" : 46,
-    "skipped" : 118,
+    "nearMatchs" : 695,
+    "recoverable" : 50,
+    "skipped" : 112,
     "smilSpans" : 3968,
-    "trimmedLeadingMatches" : 332,
+    "trimmedLeadingMatches" : 338,
     "wordCount" : 26530
   },
   "audioBookDuration" : 10037.66,
@@ -37,16 +38,30 @@
   "epubURL" : "file:.\/Tests\/TestBooks\/AliceInWonderland\/AliceInWonderland.epub",
   "fastPaceSentences" : [
     {
-      "chapterId" : "chapter-9.xhtml",
-      "chapterName" : "IX: The Mock Turtle’s Story",
+      "chapterId" : "chapter-1.xhtml",
+      "chapterName" : "I: Down the Rabbit-Hole",
       "sentences" : [
         {
-          "chapterSentence" : "Come on!”",
-          "chapterSentenceId" : 94,
-          "duration" : 0.24,
-          "pace" : 0.12,
-          "transcriptionSentence" : " Come on.",
-          "zscore" : -2.009
+          "chapterSentence" : "when she got to the door, she found she had forgotten the little golden key, and when she went back to the table for it, she found she could not possibly reach it: she could see it quite plainly through the glass, and she tried her best to climb up one of the legs of the table, but it was too slippery; and when she had tired herself out with trying, the poor little thing sat down and cried.",
+          "chapterSentenceId" : 74,
+          "duration" : 20.74,
+          "pace" : 0.263,
+          "transcriptionSentence" : " when she got to the door , she found she had forgotten the little golden key , and when she went back the table for it , she found she could not possibly reach it. She could see it quite plainly through the glass , and she tried her best to climb up one of the legs of the table , but it was too slippery , and when she had tired herself out with trying , the poor little thing sat down and cried.",
+          "zscore" : -4.014
+        }
+      ]
+    },
+    {
+      "chapterId" : "chapter-7.xhtml",
+      "chapterName" : "VII: A Mad Tea-Party",
+      "sentences" : [
+        {
+          "chapterSentence" : "and the Dormouse sulkily remarked, “If you can’t be civil, you’d better finish the story for yourself.”",
+          "chapterSentenceId" : 145,
+          "duration" : 3.03,
+          "pace" : 0.178,
+          "transcriptionSentence" : " the story for yourself.\"",
+          "zscore" : -4.062
         }
       ]
     },
@@ -55,36 +70,26 @@
       "chapterName" : "X: The Lobster Quadrille",
       "sentences" : [
         {
-          "chapterSentence" : "“The lobsters!” ",
-          "chapterSentenceId" : 20,
-          "duration" : 0.25,
+          "chapterSentence" : "“It’s the first position in dancing,” Alice said; but was dreadfully puzzled by the whole thing, and longed to change the subject.",
+          "chapterSentenceId" : 131,
+          "duration" : 5.636,
+          "pace" : 0.256,
+          "transcriptionSentence" : "[_MISSING_TIMESTAMP_IDENTIFIER_]",
+          "zscore" : -3.118
+        }
+      ]
+    },
+    {
+      "chapterId" : "chapter-11.xhtml",
+      "chapterName" : "XI: Who Stole the Tarts?",
+      "sentences" : [
+        {
+          "chapterSentence" : "said the King.",
+          "chapterSentenceId" : 27,
+          "duration" : 0.375,
           "pace" : 0.125,
-          "transcriptionSentence" : "[_MISSING_TIMESTAMP_IDENTIFIER_]",
-          "zscore" : -3.014
-        },
-        {
-          "chapterSentence" : "Who would not give all else for two  Pennyworth only of beautiful Soup?  ",
-          "chapterSentenceId" : 155,
-          "duration" : 2.152,
-          "pace" : 0.166,
-          "transcriptionSentence" : "[_MISSING_TIMESTAMP_IDENTIFIER_]",
-          "zscore" : -3.439
-        },
-        {
-          "chapterSentence" : "cried the Gryphon, and the Mock Turtle had just begun to repeat it, when a cry of “The trial’s beginning!” ",
-          "chapterSentenceId" : 161,
-          "duration" : 3.264,
-          "pace" : 0.163,
-          "transcriptionSentence" : " cried the Griffin , and the mock turtle had just begun to repeat it when a cry of , \" The trials beginning !\"",
-          "zscore" : -4.339
-        },
-        {
-          "chapterSentence" : " “Soo-oop of the e-e-evening,  Beautiful, beautiful Soup!” ",
-          "chapterSentenceId" : 168,
-          "duration" : 0.25,
-          "pace" : 0.036,
-          "transcriptionSentence" : "[_MISSING_TIMESTAMP_IDENTIFIER_]",
-          "zscore" : -5.058
+          "transcriptionSentence" : " said the king.",
+          "zscore" : -2.61
         }
       ]
     }
@@ -97,10 +102,10 @@
         {
           "chapterSentence" : "Hardly knowing what she did, she picked up a little bit of stick, and held it out to the puppy; whereupon the puppy jumped into the air off all its feet at once, with a yelp of delight, and rushed at the stick, and made believe to worry it; then Alice dodged behind a great thistle, to keep herself from being run over; and the moment she appeared on the other side, the puppy made another rush at the stick, and tumbled head over heels in its hurry to get hold of it; then Alice, thinking it was very like having a game of play with a carthorse, and expecting every moment to be trampled under its feet, ran round the thistle again; then the puppy began a series of short charges at the stick, running a very little way forwards each time and a long way back, and barking hoarsely all the while, till at last it sat down a good way off, panting, with its tongue hanging out of its mouth, and its great eyes half shut.",
           "chapterSentenceId" : 134,
-          "duration" : 53.38,
+          "duration" : 53.36,
           "pace" : 0.298,
-          "transcriptionSentence" : " Hardly knowing what she did , she picked up a little bit of a stick and held it out to the puppy. Whereupon the puppy jumped into the air off all its feet at once with a yelp of delight and rushed at the stick and may believe to worry it , then Alice dodged behind a great Thistle , to keep herself from being run over. And the moment she appeared on the other side , the puppy made another rush at the stick , and tumbled head over heels in its great hurry to get hold of it. Then Alice , thinking it was very like having a game of play with a cart horse and expecting every moment to be trampled under its feet , ran round with Thistle again. Then the puppy began a series of short charges at the stick , running a very little way forwards each time and a long way back , and barking horsely all the while. to let last it sat down a good way off , panting with its tongue hanging out of its mouth , and its great eyes half-shuck.",
-          "zscore" : 14.393
+          "transcriptionSentence" : " Hardly knowing what she did , she picked up a little bit of a stick and held it out to the puppy. Whereupon the puppy jumped into the air off all its feet at once with a yelp of delight , rushed at the stick , and may believe to worry it. Then Alice dodged behind a great thistle to keep herself from being run over. In a moment she appeared on the other side , the puppy made another rush at the stick , and tumbled head over heels in its great hurry to get hold of it. Then Alice , thinking it was very like having a game of play with a card horse and expecting every moment to be trampled under its feet , ran round with thistle again. Then the puppy began a series of short charges at the stick , running a very little way forwards each time and a long way back , and barking horsely all the while , till at last it sat down a good way off , panting with its tongue hanging out of its mouth , and its great eyes half shut.",
+          "zscore" : 14.411
         }
       ]
     },
@@ -111,10 +116,10 @@
         {
           "chapterSentence" : "The chief difficulty Alice found at first was in managing her flamingo: she succeeded in getting its body tucked away, comfortably enough, under her arm, with its legs hanging down, but generally, just as she had got its neck nicely straightened out, and was going to give the hedgehog a blow with its head, it would twist itself round and look up in her face, with such a puzzled expression that she could not help bursting out laughing: and when she had got its head down, and was going to begin again, it was very provoking to find that the hedgehog had unrolled itself, and was in the act of crawling away: besides all this, there was generally a ridge or furrow in the way wherever she wanted to send the hedgehog to, and, as the doubled-up soldiers were always getting up and walking off to other parts of the ground, Alice soon came to the conclusion that it was a very difficult game indeed.",
           "chapterSentenceId" : 98,
-          "duration" : 49.68,
+          "duration" : 49.69,
           "pace" : 0.301,
-          "transcriptionSentence" : " The chief difficulty Alice found at first wasn't managing her flamingo. She succeeded in getting its body tucked away , comfortably enough under her arm , with its legs hanging down , but generally just as she had got its neck nicely straightened out and was going to give the hedgehog a blow with its head , it would twist itself round and look up at her face , with such a puzzled expression that she could not help bursting out laughing. And when she had got its head down , it was going to begin again , it was very provoking to find that the Hedgehog had unrolled itself and was in the act of crawling away. Besides all this , there was generally a ridge or furrow in the way wherever she wanted to send the Hedgehog to , and , as the doubled up soldiers were always getting up and walking off to other parts of the ground , Alice soon came to the conclusion that it was a very difficult game indeed.",
-          "zscore" : 13.308
+          "transcriptionSentence" : " The chief difficulty Alice found at first wasn't managing her flamingo. She succeeded in getting its body tucked away , comfortably enough under her arm , with its legs hanging down. But generally , just as she had got its neck nicely straightened out and was going to give the hedgehog a blow with its head , it would twist itself round and look up at her face with such a puzzled expression that she could not help bursting out laughing. And when she had got its head down , it was going to begin again , it was very provoking to find that the Hedgehog had unrolled itself and was in the act of crawling away. Besides all this , there was generally a ridge or furrow in the way wherever she wanted to send the Hedgehog to , and , as the doubled up soldiers were always getting up and walking off to other parts of the ground , Alisune came to the conclusion that it was a very difficult game indeed.",
+          "zscore" : 13.333
         }
       ]
     },
@@ -125,10 +130,10 @@
         {
           "chapterSentence" : "Lastly, she pictured to herself how this same little sister of hers would, in the aftertime, be herself a grown woman; and how she would keep, through all her riper years, the simple and loving heart of her childhood: and how she would gather about her other little children, and make their eyes bright and eager with many a strange tale, perhaps even with the dream of Wonderland of long ago: and how she would feel with all their simple sorrows, and find a pleasure in all their simple joys, remembering her own child-life, and the happy summer days.",
           "chapterSentenceId" : 119,
-          "duration" : 48.71,
+          "duration" : 48.75,
           "pace" : 0.492,
-          "transcriptionSentence" : " Lastly , she pictured to herself how this same little sister of hers would , in the after time , be herself a grown woman , and how she would keep through all her right her years , the simple and loving heart of her childhood , and how she would gather about her other little children , and make their eyes bright and eager with many a strange tale , perhaps even with the dream of Wonderland of long ago , and how she would feel with all their simple sorrows , and find a pleasure in all their simple joys , remembering her own child life and the happy summer days.",
-          "zscore" : 13.024
+          "transcriptionSentence" : " Lastly",
+          "zscore" : 13.056
         }
       ]
     }
@@ -136,32 +141,32 @@
   "missingChapterSentences" : [
 
   ],
-  "osVersion" : "macOS 26.4",
+  "osVersion" : "26.6.2",
   "rebuiltSentences" : [
     {
       "chapterId" : "chapter-2.xhtml",
       "chapterName" : "II: The Pool of Tears",
       "sentences" : [
         {
-          "chapterSentence" : "in a great hurry to change the subject of conversation. ",
-          "chapterSentenceId" : 262,
-          "duration" : 3.833,
-          "pace" : 0.383,
-          "transcriptionSentence" : " in a great hurry to change the subject of conversation."
-        },
-        {
           "chapterSentence" : "“Are you⁠—",
           "chapterSentenceId" : 263,
-          "duration" : 0.719,
-          "pace" : 0.359,
-          "transcriptionSentence" : "[_MISSING_TIMESTAMP_IDENTIFIER_]"
+          "duration" : 0.562,
+          "pace" : 0.281,
+          "transcriptionSentence" : " \" Are you"
         },
         {
           "chapterSentence" : "are you fond⁠—",
           "chapterSentenceId" : 264,
-          "duration" : 0.958,
-          "pace" : 0.319,
-          "transcriptionSentence" : " Are you fond"
+          "duration" : 0.749,
+          "pace" : 0.25,
+          "transcriptionSentence" : "[_MISSING_TIMESTAMP_IDENTIFIER_]"
+        },
+        {
+          "chapterSentence" : "of⁠—of dogs?” ",
+          "chapterSentenceId" : 265,
+          "duration" : 0.873,
+          "pace" : 0.291,
+          "transcriptionSentence" : " fond of dogs"
         }
       ]
     },
@@ -172,37 +177,37 @@
         {
           "chapterSentence" : "you know?”",
           "chapterSentenceId" : 259,
-          "duration" : 0.425,
-          "pace" : 0.213,
-          "transcriptionSentence" : " you know ,"
+          "duration" : 0.365,
+          "pace" : 0.183,
+          "transcriptionSentence" : " you know ?\""
         },
         {
           "chapterSentence" : "“It’s the first position in dancing,” Alice said; ",
           "chapterSentenceId" : 260,
-          "duration" : 1.662,
-          "pace" : 0.208,
+          "duration" : 1.426,
+          "pace" : 0.178,
           "transcriptionSentence" : "[_MISSING_TIMESTAMP_IDENTIFIER_]"
         },
         {
           "chapterSentence" : "but was dreadfully puzzled by the whole thing, ",
           "chapterSentenceId" : 261,
-          "duration" : 1.546,
-          "pace" : 0.193,
+          "duration" : 1.328,
+          "pace" : 0.166,
           "transcriptionSentence" : "[_MISSING_TIMESTAMP_IDENTIFIER_]"
         },
         {
           "chapterSentence" : "and longed to change the subject.",
           "chapterSentenceId" : 262,
-          "duration" : 1.16,
-          "pace" : 0.193,
+          "duration" : 0.995,
+          "pace" : 0.166,
           "transcriptionSentence" : "[_MISSING_TIMESTAMP_IDENTIFIER_]"
         },
         {
           "chapterSentence" : "“Go on with the next verse,” the Gryphon repeated impatiently: ",
           "chapterSentenceId" : 263,
-          "duration" : 2.087,
-          "pace" : 0.209,
-          "transcriptionSentence" : " go on with the next verse , the Griffin repeated impatiently."
+          "duration" : 1.791,
+          "pace" : 0.179,
+          "transcriptionSentence" : " \" Go on with the next verse ,\" the Griffin repeated impatiently."
         }
       ]
     }
@@ -212,49 +217,69 @@
   ],
   "slowPaceSentences" : [
     {
+      "chapterId" : "chapter-7.xhtml",
+      "chapterName" : "VII: A Mad Tea-Party",
+      "sentences" : [
+        {
+          "chapterSentence" : "sh!” ",
+          "chapterSentenceId" : 144,
+          "duration" : 3.93,
+          "pace" : 3.93,
+          "transcriptionSentence" : " finish",
+          "zscore" : 17.086
+        }
+      ]
+    },
+    {
+      "chapterId" : "chapter-8.xhtml",
+      "chapterName" : "VIII: The Queen’s Croquet-Ground",
+      "sentences" : [
+        {
+          "chapterSentence" : "The Queen’s Croquet-Ground",
+          "chapterSentenceId" : 1,
+          "duration" : 7.78,
+          "pace" : 2.593,
+          "transcriptionSentence" : " The Queen's Croquet Ground.",
+          "zscore" : 12.487
+        }
+      ]
+    },
+    {
       "chapterId" : "chapter-10.xhtml",
       "chapterName" : "X: The Lobster Quadrille",
       "sentences" : [
         {
-          "chapterSentence" : "Beau-ootiful Soo-oop!  ",
-          "chapterSentenceId" : 150,
-          "duration" : 15.16,
-          "pace" : 7.58,
-          "transcriptionSentence" : " buuutiful , suu , buuutiful , suu , suu , suu , suu of the e-e-e-e-bling , buuutiful beautiful soup , beautiful soup who cares for fish ,",
-          "zscore" : 22.855
-        },
-        {
-          "chapterSentence" : "Beau-ootiful Soo-oop!  ",
-          "chapterSentenceId" : 151,
-          "duration" : 15.16,
-          "pace" : 7.58,
-          "transcriptionSentence" : " or any other dish , would not give all else for too penny worth only a beautiful soup. Pennyworth only a beautiful soup. Beautiful soup. Beautiful soup. Beautiful",
-          "zscore" : 22.855
+          "chapterSentence" : "Who cares for fish,  Game, or any other dish?  ",
+          "chapterSentenceId" : 154,
+          "duration" : 13,
+          "pace" : 1.444,
+          "transcriptionSentence" : " Beautiful , soo , who cares for fish , game , or a good , beautiful , beautiful soup. Beautiful , soo , who cares for fish , game , or a good , beautiful soup. any other dish ,",
+          "zscore" : 13.105
         }
       ]
     }
   ],
   "stageRunTimes" : {
-    "align" : 16.624,
-    "audio" : 0.346,
-    "epub" : 0.287,
-    "export" : 3.094,
-    "model" : 0.076,
-    "transcribe" : 16.254,
-    "xml" : 0.157
+    "align" : 15.735,
+    "audio" : 0.456,
+    "epub" : 0.276,
+    "export" : 3.116,
+    "model" : 5.926,
+    "transcribe" : 18.936,
+    "xml" : 0.159
   },
-  "toolTitle" : "storyalign v1.2.1-dev",
+  "toolTitle" : "storyalign v1.2.5-dev",
   "transcriberConfig" : "{ modelFile:ggml-tiny.en, beamSize:7, dtw:false}",
   "transcriberIdentifier" : "whisper",
   "transcriptionStats" : {
-    "averagePace" : 0.362,
-    "avgSecsPerVoiceLen" : 0.085,
-    "endGaps" : 790,
+    "averagePace" : 0.357,
+    "avgSecsPerVoiceLen" : 0.084,
+    "endGaps" : 739,
     "fastPaceThreshold" : 0.15,
     "fastPaced" : 0,
-    "medianPace" : 0.344,
+    "medianPace" : 0.338,
     "repaired" : 0,
-    "segmentsCount" : 1975,
-    "startGaps" : 396
+    "segmentsCount" : 1953,
+    "startGaps" : 386
   }
 }

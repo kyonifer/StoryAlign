@@ -4,11 +4,20 @@
   "epubSha256": "8ec0f3ff058580be2b423fe007566bf1c8ee997525cff425528c3bd3b9ac1ade",
   "testConfigs": [
     {
+      "transcriberType": "speechanalyzer",
+      "granularity": "group",
+      "startChapter": "I. Introduction",
+      "endChapter": "item19",
+      "expectedSha256": "796008ebc6d8248ee443c31658986bde14a34ee334d8643ba6c9fc01fdefa2eb",
+      "expectedSha256_Xcode": "796008ebc6d8248ee443c31658986bde14a34ee334d8643ba6c9fc01fdefa2eb"
+    },
+    {
       "modelName": "ggml-tiny.en.bin",
       "granularity": "segment",
       "startChapter": "I. Introduction",
       "endChapter": "item19",
-      "expectedSha256": "41c307bca7bdd8b412323515d216a3c436350ea26211db446faa2f28d757b127"
+      "expectedSha256": "64e8d15afed0e5872063dcf1e3a4ca48ceffbf19aa15dfa7bfa78c08264c9e80",
+      "expectedSha256_Xcode": "64e8d15afed0e5872063dcf1e3a4ca48ceffbf19aa15dfa7bfa78c08264c9e80"
     }
   ]
 }
