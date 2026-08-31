@@ -38,8 +38,9 @@ extension Epub2Converter {
             }
         }
 
-        try convertDcIdentifier(in:doc, metadata: metadata)
-        try convertDcCreator(in:doc, metadata: metadata)
+        try convertDcIdentifiers(in:doc, metadata: metadata)
+        try convertDcAgent(in: doc, metadata: metadata, agentName: "creator")
+        try convertDcAgent(in: doc, metadata: metadata, agentName: "contributor")
         try convertDcLanguage(in:doc, metadata: metadata)
         try convertDcDates(in:doc, metadata: metadata)
         try removeEmptyDcTags(in:doc, metadata: metadata)
@@ -203,27 +204,40 @@ extension Epub2Converter {
 
 
 extension Epub2Converter {
-    func convertDcIdentifier( in doc:Document, metadata:Element ) throws {
-        guard let dcIdentifier = try metadata.getElementsByTag("dc:identifier").first() else {
-            return
+    func convertDcIdentifiers( in doc:Document, metadata:Element ) throws {
+        try metadata.getElementsByTag("dc:identifier").forEach { dcIdentifier in
+            if try dcIdentifier.text().trimmed().isEmpty {
+                try dcIdentifier.remove()
+            }
         }
-        let val = try dcIdentifier.text().trimmed()
-        if val.isEmpty {
-            try dcIdentifier.remove()
+
+        let dcIdentifiers = try metadata.getElementsByTag("dc:identifier")
+        guard dcIdentifiers.hasEntries else {
             return
         }
 
-        let scheme = try dcIdentifier.attr("opf:scheme").trimmed()
-        
-        if try dcIdentifier.attr("id").isEmpty {
-            try dcIdentifier.attr("id", "pub-id")
-        }
-        
         if let package = try doc.select("package").first() {
-            try package.attr("unique-identifier", try dcIdentifier.attr("id"))
+            let uniqueIdentifier = try package.attr("unique-identifier").trimmed()
+            if uniqueIdentifier.isEmpty,
+               let firstIdentifier = dcIdentifiers.first() {
+                if try firstIdentifier.attr("id").isEmpty {
+                    try firstIdentifier.attr("id", "pub-id")
+                }
+                try package.attr("unique-identifier", try firstIdentifier.attr("id"))
+            }
         }
-        
-        if !scheme.isEmpty {
+
+        try dcIdentifiers.array().enumerated().forEach { idx, dcIdentifier in
+            let scheme = try dcIdentifier.attr("opf:scheme").trimmed()
+
+            guard scheme.hasEntries else  {
+                return
+            }
+            
+            if try dcIdentifier.attr("id").isEmpty {
+                try dcIdentifier.attr("id", "identifier-\(idx + 1)")
+            }
+
             let identifierId = try dcIdentifier.attr("id")
             let refines = try DomHelpers.buildMeta( refines:identifierId, property: "identifier-type", text: scheme)
             try metadata.appendChild(refines)
@@ -231,35 +245,36 @@ extension Epub2Converter {
         }
     }
     
-    func convertDcCreator( in doc:Document, metadata:Element ) throws {
-        let creators = try metadata.getElementsByTag("dc:creator").array()
-        guard !creators.isEmpty else { return }
+    func convertDcAgent( in doc:Document, metadata:Element,agentName:String ) throws {
+        let tag = "dc:\(agentName.lowercased())"
+        let agents = try metadata.getElementsByTag(tag).array()
+        guard !agents.isEmpty else { return }
 
-        try creators.enumerated().forEach { idx, dcCreator in
-            let val = try dcCreator.text().trimmed()
+        try agents.enumerated().forEach { idx, dcAgent in
+            let val = try dcAgent.text().trimmed()
             if val.isEmpty {
-                try dcCreator.remove()
+                try dcAgent.remove()
                 return
             }
             
-            if try dcCreator.attr("id").isEmpty {
-                try dcCreator.attr("id", "creator-\(idx+1)")
+            if try dcAgent.attr("id").isEmpty {
+                try dcAgent.attr("id", "\(agentName)-\(idx+1)")
             }
             
-            let creatorId = try dcCreator.attr("id")
+            let agentId = try dcAgent.attr("id")
             
-            let fileAs = try dcCreator.attr("opf:file-as").trimmed()
+            let fileAs = try dcAgent.attr("opf:file-as").trimmed()
             if !fileAs.isEmpty {
-                let refines = try DomHelpers.buildMeta(refines: creatorId, property: "file-as", text:fileAs )
+                let refines = try DomHelpers.buildMeta(refines: agentId, property: "file-as", text:fileAs )
                 try metadata.appendChild(refines)
-                try dcCreator.removeAttr("opf:file-as")
+                try dcAgent.removeAttr("opf:file-as")
             }
             
-            let role = try dcCreator.attr("opf:role").trimmed()
+            let role = try dcAgent.attr("opf:role").trimmed()
             if !role.isEmpty {
-                let refines = try DomHelpers.buildMeta( refines: creatorId, property: "role", scheme: "marc:relators", text: role )
+                let refines = try DomHelpers.buildMeta( refines: agentId, property: "role", scheme: "marc:relators", text: role )
                 try metadata.appendChild(refines)
-                try dcCreator.removeAttr("opf:role")
+                try dcAgent.removeAttr("opf:role")
             }
         }
     }

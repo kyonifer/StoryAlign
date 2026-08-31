@@ -145,3 +145,19 @@ extension Sequence {
         return result
     }
 }
+
+
+extension Array where Element: Hashable {
+    func filterDups() -> [Element] {
+        return unique()
+    }
+}
+
+public extension Collection {
+    var hasEntries:Bool {
+        !isEmpty
+    }
+}
+
+
+
