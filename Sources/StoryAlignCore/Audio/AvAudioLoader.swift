@@ -138,56 +138,11 @@ extension AvAudioLoader {
             interleaved: false
         )!
         let converter = AVAudioConverter(from: inFmt, to: outFmt)!
-        converter.sampleRateConverterQuality = .max
+        converter.sampleRateConverterQuality = AVAudioQuality.max.rawValue
         converter.sampleRateConverterAlgorithm = AVSampleRateConverterAlgorithm_Mastering
-        _ = converter.sampleRateConverterQuality
-        _ = converter.sampleRateConverterAlgorithm
 
         let chunkFrames: AVAudioFrameCount = 8192
         var out: [Float] = []
-
-        /*
-        let inBuf = AVAudioPCMBuffer(
-            pcmFormat: inFmt,
-            frameCapacity: AVAudioFrameCount(file.length)
-        )!
-        try file.read(into: inBuf)
-        
-        
-        final class InputState: @unchecked Sendable {
-            let fmt: AVAudioFormat
-            let channels: [UnsafePointer<Float>]
-            let buf: AVAudioPCMBuffer
-            var pos: AVAudioFramePosition = 0
-
-            init(fmt: AVAudioFormat, buf: AVAudioPCMBuffer) {
-                self.fmt = fmt
-                self.buf = buf
-                let fcd = self.buf.floatChannelData!
-                let n = Int(fmt.channelCount)
-                self.channels = (0..<n).map { UnsafePointer(fcd[$0]) }
-            }
-        }
-
-        let state = InputState(fmt: inFmt, buf: inBuf)
-        let totalInputFrames = AVAudioFramePosition(inBuf.frameLength)
-
-        let inputBlock:AVAudioConverterInputBlock = { inNumPackets, outStatus in
-            let framesLeft = totalInputFrames - state.pos
-            guard framesLeft > 0 else { outStatus.pointee = .endOfStream; return nil }
-            let n = min(AVAudioFrameCount(framesLeft), inNumPackets)
-            let chunk = AVAudioPCMBuffer(pcmFormat: state.fmt, frameCapacity: n)!
-            chunk.frameLength = n
-            for ch in 0..<state.channels.count {
-                let src = state.channels[ch].advanced(by: Int(state.pos))
-                let dst = chunk.floatChannelData![ch]
-                dst.update(from: src, count: Int(n))
-            }
-            state.pos &+= AVAudioFramePosition(n)
-            outStatus.pointee = .haveData
-            return chunk
-        }
-         */
         
         final class InputBlockState: @unchecked Sendable {
             let file: AVAudioFile
