@@ -140,8 +140,3 @@ extension StoryAlignArgs {
     }
 }
 
-
-public extension ProcessInfo {
-    static var isXcodeEnv:Bool {ProcessInfo.processInfo.environment.keys.contains { $0.contains("XCODE") } }
-}
-

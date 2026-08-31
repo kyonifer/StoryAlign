@@ -34,3 +34,7 @@ extension URL {
         return comps.joined(separator: "/")
     }
 }
+
+public extension ProcessInfo {
+    static let isXcodeEnv: Bool = ProcessInfo.processInfo.environment.keys.contains { $0.contains("XCODE") }
+}
