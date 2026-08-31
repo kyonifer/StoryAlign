@@ -7,7 +7,6 @@
 
 import Foundation
 import whisper
-import Synchronization
 
 typealias WhisperCtx = OpaquePointer?
 
