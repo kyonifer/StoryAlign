@@ -72,14 +72,16 @@ public struct TranscriptionSegment:Codable,Sendable {
            start: TimeInterval? = nil,
            end: TimeInterval? = nil,
            audioFile: AudioFile? = nil,
-           tokens: [TranscriptionToken]? = nil
+           tokens: [TranscriptionToken]? = nil,
+           needsRepair:Bool? = nil
        ) -> TranscriptionSegment {
            TranscriptionSegment(
                text: text ?? self.text,
                start: start ?? self.start,
                end: end ?? self.end,
                audioFile: audioFile ?? self.audioFile,
-               tokens: tokens ?? self.tokens
+               tokens: tokens ?? self.tokens,
+               needsRepair: needsRepair ?? self.needsRepair
            )
        }
     
@@ -94,7 +96,7 @@ public struct TranscriptionSegment:Codable,Sendable {
         guard !tokens.isEmpty else { return text.voiceLength }
         return tokens.reduce(0) { $0 + $1.voiceLen }
     }
-    var secondsPerVoiceLen:Double { duration/voiceLen }
+    var secondsPerVoiceLen:Double { voiceLen == 0 ? 0 : duration/voiceLen }
 }
 
 extension TranscriptionSegment : CustomStringConvertible, CustomDebugStringConvertible {
@@ -275,7 +277,7 @@ extension [WordTimeStamp] {
             if self[i].audioFile.filePath != self[i+1].audioFile.filePath {
                 continue
             }
-            if  self[i].end > self[i+1].start {
+            if  self[i].end.roundToMs() > self[i+1].start.roundToMs() {
                 return true
             }
         }
@@ -290,7 +292,14 @@ extension [WordTimeStamp] {
         }
         return false
     }
-    
+
+    var hasMixedAudioFiles:Bool {
+        guard let filePath = self.first?.audioFile.filePath else {
+            return false
+        }
+        return self.contains { $0.audioFile.filePath != filePath }
+    }
+
     func hasDuplicateConsecutiveSpans() -> Bool {
         guard count > 1 else { return false }
         let n = Swift.min(count,3)
@@ -439,7 +448,12 @@ public extension Transcription {
         var index = 0
         var offset = 0
         var fullTranscription = transcriptions.reduce( Transcription(transcription: "", segments: [], wordTimeline: []) ) { acc, current in
-            let mergedTranscript = acc.transcription + current.transcription
+            let needsSpace = !acc.transcription.isEmpty && !current.transcription.isEmpty
+            let mergedTranscript = needsSpace ? acc.transcription + " " + current.transcription : acc.transcription + current.transcription
+            if needsSpace {
+                offset += 1
+            }
+
             let segIndex = acc.segments.count
                         
             let adjustedTimeline = current.wordTimeline.map { entry in
@@ -460,7 +474,7 @@ public extension Transcription {
             )
         }
         
-        let longestSentenceLen = maxSentenceLen ?? NSInteger.max
+        let longestSentenceLen = maxSentenceLen ?? Int.max
         let avgSentenceLen = meanSentenceLen ?? 128
         
         let tokenizer = Tokenizer()
@@ -494,8 +508,16 @@ public extension Transcriber {
     
     func buildTranscription(from rawTranscription: RawTranscription) throws -> Transcription {
         let hydratedSegments = rawTranscription.segments
-        let segments = mergeZeroDurationSegments(hydratedSegments)
-        
+        let clampedSegments = hydratedSegments.map { seg in
+            let duration = seg.audioFile.duration
+            guard seg.end > duration else {
+                return seg
+            }
+            logger.log( .info, "Segment ends \(seg.end - duration) past the end of \(seg.audioFile.filePath.lastPathComponent); clamping to \(duration)" )
+            return seg.with( start:min(duration, seg.start), end:min( duration,seg.end), needsRepair: true )
+        }
+        let segments = mergeZeroDurationSegments(clampedSegments)
+
         var rebuiltSegmentsCount = 0
 
         let wordTimeStamps = segments.enumerated().flatMap { (segIndex,seg) in
@@ -586,7 +608,6 @@ public extension Transcriber {
     }
     
     func wordTimeStampsFrom( segment:TranscriptionSegment, segmentIndex:Int, audioFile:AudioFile ) -> [WordTimeStamp] {
-        
         let whisperTokens = segment.tokens
         let timeStamps:[WordTimeStamp]  = whisperTokens.enumerated().map { (i,whisperToken:TranscriptionToken) -> WordTimeStamp in
             let tokenStr = whisperToken.text
@@ -664,12 +685,15 @@ public extension Transcriber {
             var leftBoundaryTime = (leftIndex > 0) ? adjustedWordTimeStamps[leftIndex - 1].end : segmentStartTime
             var rightBoundaryTime = (rightIndex + 1 < totalCount) ? adjustedWordTimeStamps[rightIndex + 1].start : segmentEndTime
 
-            while rightBoundaryTime <= leftBoundaryTime + minimumEpsilon && (leftIndex > 0 || rightIndex + 1 < totalCount) {
+            //while rightBoundaryTime <= leftBoundaryTime + minimumEpsilon && (leftIndex > 0 || rightIndex + 1 < totalCount) {
+            let minimumPerToken = 0.001
+            while rightBoundaryTime - leftBoundaryTime < Double(rightIndex - leftIndex + 1) * minimumPerToken && (leftIndex > 0 || rightIndex + 1 < totalCount) {
                 if leftIndex > 0 {
                     leftIndex -= 1
                     leftBoundaryTime = (leftIndex > 0) ? adjustedWordTimeStamps[leftIndex - 1].end : segmentStartTime
                 }
-                if rightBoundaryTime <= leftBoundaryTime + minimumEpsilon, rightIndex + 1 < totalCount {
+                //if rightBoundaryTime <= leftBoundaryTime + minimumEpsilon, rightIndex + 1 < totalCount {
+                if rightBoundaryTime - leftBoundaryTime < Double(rightIndex - leftIndex + 1) * minimumPerToken, rightIndex + 1 < totalCount {
                     rightIndex += 1
                     rightBoundaryTime = (rightIndex + 1 < totalCount) ? adjustedWordTimeStamps[rightIndex + 1].start : segmentEndTime
                 }
@@ -969,7 +993,7 @@ public extension Transcriber {
     }
     
     func normalizeToSpelledWords( wordTimeLine: [WordTimeStamp]) -> [WordTimeStamp] {
-        let normalizer = WordNormalizer()
+        let normalizer = WordNormalizer.shared
         var offsetDelta = 0
         return wordTimeLine.map { wordTimeStamp in
             if wordTimeStamp.tokenTypeGuess == .whiteSpaceAndPunct {

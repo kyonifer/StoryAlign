@@ -26,6 +26,12 @@ public protocol Logger : Sendable {
 public extension Logger {
     // Keep this signature different than the protocol sig, otherwise it defeats the purpose of the protocol. IndentLevel is in a diff position
     func log(_ level: LogLevel = .info, _ message: @autoclosure () -> String, indentLevel: Int = 0, file: String = #file, function: String = #function, line: Int = #line ) {
+#if DEBUG
+        if level >= .warn {
+            let breakHere = level  // breakpoint here to catch warning & higher
+            _ = breakHere
+        }
+#endif
         self.log(level, message(), file: file, function: function, line: line, indentLevel: indentLevel)
     }
     

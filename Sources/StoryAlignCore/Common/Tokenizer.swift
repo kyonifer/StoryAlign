@@ -30,7 +30,26 @@ struct Tokenizer {
         
         return sentences
     }
-    
+
+    func nlTokenizeWords(text: String) -> [String] {
+        if text.isEmpty {
+            return []
+        }
+        let tokenizer = NLTokenizer(unit: .word)
+        tokenizer.string = text
+        var words = [String]()
+
+        tokenizer.enumerateTokens(in: text.startIndex..<text.endIndex) { tokenRange, _ in
+            let word = text[tokenRange]
+            if !word.trim().isEmpty {
+                words.append(String(word))
+            }
+            return true
+        }
+
+        return words
+    }
+
     func tokenizeWords(text input: String) -> [String] {
         if input.isEmpty { return [] }
 

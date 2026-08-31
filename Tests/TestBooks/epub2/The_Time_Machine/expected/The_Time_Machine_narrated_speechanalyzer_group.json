@@ -1,0 +1,120 @@
+{
+  "Runtime" : 209.076,
+  "Score" : 99.81,
+  "alignmentConfig" : {
+    "audioLoaderType" : "avfoundation",
+    "concurrency" : 1,
+    "contributors" : [
+      "storyalign v1.2.5-dev"
+    ],
+    "endManifestItemId" : "item19",
+    "granularity" : "group",
+    "reportType" : "json",
+    "startManifestItemId" : "item3"
+  },
+  "alignmentStats" : {
+    "chapterSentenceCount" : 1961,
+    "exactMatches" : 14,
+    "interpolated" : 1,
+    "lemmaMatchs" : 17,
+    "matchesIgnoringAllPunctuation" : 552,
+    "matchesIgnoringEndsPunctuation" : 262,
+    "missedChapterSentences" : 0,
+    "missedChapters" : 0,
+    "nearMatchs" : 346,
+    "recoverable" : 1,
+    "skipped" : 2,
+    "smilSpans" : 20464,
+    "trimmedLeadingMatches" : 768,
+    "wordCount" : 32535
+  },
+  "audioBookDuration" : 12411.04,
+  "audioURLs" : [
+    "file:.\/Tests\/TestBooks\/epub2\/The_Time_Machine\/The_Time_Machine.m4b"
+  ],
+  "epubURL" : "file:.\/Tests\/TestBooks\/epub2\/The_Time_Machine\/The_Time_Machine.epub",
+  "fastPaceSentences" : [
+    {
+      "chapterId" : "item5",
+      "chapterName" : "III. The Time Traveller Returns",
+      "sentences" : [
+        {
+          "chapterSentence" : "I said. ",
+          "chapterSentenceId" : 34,
+          "duration" : 0.3,
+          "pace" : 0.15,
+          "transcriptionSentence" : " I said,",
+          "zscore" : -1.423
+        }
+      ]
+    },
+    {
+      "chapterId" : "item6",
+      "chapterName" : "IV. Time Travelling",
+      "sentences" : [
+        {
+          "chapterSentence" : "I expected to finish it on Friday; but on Friday, when the putting together was nearly done, I found that one of the nickel bars was exactly one inch too short, and this I had to get remade; so that the thing was not complete until this morning. ",
+          "chapterSentenceId" : 5,
+          "duration" : 14.55,
+          "pace" : 0.303,
+          "transcriptionSentence" : " I expected to finish it on Friday, but on Friday, when the putting together was nearly done, I found that one of the nickel bars was exactly one inch too short, and this I had to get remade, so that the thing was not complete until this morning.",
+          "zscore" : -3.099
+        }
+      ]
+    },
+    {
+      "chapterId" : "item10",
+      "chapterName" : "VIII. Explanation",
+      "sentences" : [
+        {
+          "chapterSentence" : "In the afternoon I met my little woman, as I believe it was, as I was returning towards my centre from an exploration, and she received me with cries of delight and presented me with a big garland of flowers—evidently made for me and me alone. ",
+          "chapterSentenceId" : 56,
+          "duration" : 14.46,
+          "pace" : 0.308,
+          "transcriptionSentence" : " In the afternoon I met my little woman, as I believe it was, as I was returning towards my centre from an exploration, and she received me with cries of delight, and presented me with a big garland of flowers, evidently made for me, and me alone.",
+          "zscore" : -3.045
+        }
+      ]
+    }
+  ],
+  "longDurationSentences" : [
+
+  ],
+  "missingChapterSentences" : [
+
+  ],
+  "osVersion" : "26.6.2",
+  "rebuiltSentences" : [
+
+  ],
+  "shortDurationSentences" : [
+
+  ],
+  "slowPaceSentences" : [
+
+  ],
+  "stageRunTimes" : {
+    "align" : 20.283,
+    "alignWords" : 0.582,
+    "audio" : 0.519,
+    "epub" : 0.115,
+    "export" : 1.413,
+    "model" : 0.024,
+    "transcribe" : 182.425,
+    "xml" : 3.507
+  },
+  "toolTitle" : "storyalign v1.2.5-dev",
+  "transcriberConfig" : "{ bias: fast, localeId:  ) }",
+  "transcriberIdentifier" : "speechanalyzer",
+  "transcriptionStats" : {
+    "averagePace" : 0.358,
+    "avgSecsPerVoiceLen" : -0.393,
+    "endGaps" : 1944,
+    "fastPaceThreshold" : 0.15,
+    "fastPaced" : 2,
+    "medianPace" : 0.345,
+    "repaired" : 0,
+    "segmentsCount" : 1944,
+    "startGaps" : 22
+  }
+}

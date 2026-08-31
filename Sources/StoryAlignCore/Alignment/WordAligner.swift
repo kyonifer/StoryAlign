@@ -66,7 +66,6 @@ extension WordAligner {
     }
     
     func alignWords( inChapter:AlignedChapter , granularity:Granularity ) async throws -> AlignedChapter {
-        
         let wordSentences = try inChapter.alignedSentences.flatMap {
             try Task.checkCancellation()
             return alignWords(inSentence: $0, granularity:granularity)
@@ -151,8 +150,12 @@ extension WordAligner {
         }()
         
         logger.log( .debug, "Aligned words " + alignedTimeStamps.map { $0.token }.joined() + "\n\n" )
-        
-        let contiguousTimeStamps = alignedTimeStamps.pairs().map { (prev,cur) in
+
+        var prev:WordTimeStamp? = nil
+        let contiguousTimeStamps = alignedTimeStamps.map { cur in
+            defer {
+                prev = cur
+            }
             guard let prev else {
                 return cur
             }
@@ -177,20 +180,42 @@ extension WordAligner {
         if timeStamps.count < 2  {
             return [timeStamps.first!.with(start:sentenceRange.start, end:sentenceRange.end)]
         }
-        
-        if timeStamps.first!.end <= sentenceRange.start {
-            logger.log( .debug, "Bad duration when clamping: \(timeStamps.first!.description). This usually indicates a bad alignment")
-        }
-        let firstTs = timeStamps.first!.with( start:sentenceRange.start )
-        
-        if sentenceRange.end <= timeStamps.last!.start {
-            logger.log( .debug, "Bad duration when clamping: \(timeStamps.last!.description). This usually indicates a bad alignment")
-        }
-        let lastTs = timeStamps.last!.with( end:sentenceRange.end )
+
+        let firstTs = {
+            if timeStamps.first!.end <= sentenceRange.start {
+                logger.log( .debug, "Bad duration when clamping: \(timeStamps.first!.description). This might be caused by sentence expansion in the aligner that didn't handle the timestames")
+                return timeStamps.first!.with( start:sentenceRange.start, end:sentenceRange.start + 0.001 )
+            }
+            return timeStamps.first!.with( start:sentenceRange.start, end:min( timeStamps.first!.end, sentenceRange.end ) )
+        }()
+
+        let lastTs = {
+            if sentenceRange.end <= timeStamps.last!.start {
+                logger.log( .debug, "Bad duration when clamping: \(timeStamps.last!.description). This usually indicates a bad alignment")
+                return timeStamps.last!.with(start:sentenceRange.end - 0.001 , end:sentenceRange.end )
+            }
+            
+            return timeStamps.last!.with( start:max( timeStamps.last!.start, sentenceRange.start ), end:sentenceRange.end )
+        }()
+
         if timeStamps.count < 3 {
             return [firstTs, lastTs]
         }
-        return [firstTs] + Array( timeStamps[1..<timeStamps.count-1] ) + [lastTs]
+
+        let middleStamps = Array( timeStamps[1..<timeStamps.count-1] ).map {
+            // Correct for bad timestamps logged earlier with the bad durations. continuous later will fix these
+            var ts = $0
+            if ts.start < firstTs.start {
+                ts = ts.with( start: firstTs.start, end: max(ts.end, firstTs.start + 0.001) )
+            }
+            if ts.end > lastTs.end {
+                ts = ts.with( start: min(ts.start, lastTs.end - 0.001), end: lastTs.end )
+            }
+            return ts
+        }
+
+        //return [firstTs] + Array( timeStamps[1..<timeStamps.count-1] ) + [lastTs]
+        return [firstTs] + middleStamps + [lastTs]
     }
     
     func coalescePunctOnlyTimeStamps( timeStamps:[WordTimeStamp] ) -> [WordTimeStamp] {
@@ -223,7 +248,7 @@ extension WordAligner {
     }
     
     func normalize( word:String ) -> String {
-        let (firstPass,_) = WordNormalizer().normalizedWord(word)
+        let (firstPass,_) = WordNormalizer.shared.normalizedWord(word)
         return firstPass.lowercased().removePunctuation().trimmed()
     }
 }
@@ -994,7 +1019,7 @@ extension WordAligner {
         let n = wordsSlice.count
         if n == 0 { return [] }
         if n == 1 {
-            let ts = template.with( token:wordsSlice.first!, start: startTime, end: endTime, isInterpolated: true)
+            let ts = template.with( token:wordsSlice.first!, start: startTime, end: endTime, index: -1, isInterpolated: true)
             return [ts]
         }
         var output: [WordTimeStamp] = []
@@ -1004,7 +1029,7 @@ extension WordAligner {
         
         for token in wordsSlice {
             let e = s + step
-            let ts = template.with( token: token, start: s, end:e , isInterpolated: true)
+            let ts = template.with( token: token, start: s, end:e, index: -1, isInterpolated: true)
             output.append(ts)
             s = e
         }

@@ -35,6 +35,7 @@ struct ExpandResult {
 }
 
 struct FuzzySearcher {
+    /*
     func findNearestMatch(needle: String, haystack: String, maxDist: Int) -> (match: String, index: Int)? {
         let candidates = levenshteinNgram(subsequence: needle, sequence: haystack, maxDist: maxDist)
         guard let nearest = candidates.min(by: { $0.dist < $1.dist }) else {
@@ -42,6 +43,69 @@ struct FuzzySearcher {
         }
         let matchStr = haystack.slice(from: nearest.start, to: nearest.end)
         return (match: matchStr, index: nearest.start)
+    }*/
+
+    enum PositionBias {
+        /// Prefer the earliest candidate rather than the best-scoring one is within given threshold
+        case earliestWithinThreshold(Int)
+
+        /// Prefer the earliest candidate that scores within tol of the best.
+        case earliestWithinDistTolerance(Int)
+
+        /// Minimize dist + start * weight. 
+        case weighted(Double)
+    }
+
+    private func bestByDistance( _ from:[Match] ) -> Match {
+        return from.min { a, b in
+            if a.dist != b.dist { return a.dist < b.dist }
+            if a.start != b.start { return a.start < b.start }
+            return a.end < b.end
+        }!
+    }
+
+    private func earliest( _ from:[Match] ) -> Match {
+        return from.min { a, b in
+            if a.start != b.start { return a.start < b.start }
+            if a.dist != b.dist { return a.dist < b.dist }
+            return a.end < b.end
+        }!
+    }
+
+    func findNearestMatch( needle: String, haystack: String, maxDist: Int, positionBias: PositionBias? = nil
+    ) -> (match: String, index: Int)? {
+        let candidates = levenshteinNgram(subsequence: needle, sequence: haystack, maxDist: maxDist)
+        guard candidates.isEmpty == false else {
+            return nil
+        }
+
+        let chosen:Match
+
+        switch positionBias {
+        case nil:
+            chosen = bestByDistance(candidates)
+
+        case .earliestWithinThreshold(let maxDistForEarliest):
+            let filtered = candidates.filter { $0.dist <= maxDistForEarliest }
+            chosen = filtered.isEmpty ? bestByDistance(candidates) : earliest(filtered)
+
+        case .earliestWithinDistTolerance(let tol):
+            let bestDist = bestByDistance(candidates).dist
+            chosen = earliest( candidates.filter { $0.dist <= bestDist + tol } )
+
+        case .weighted(let w):
+            chosen = candidates.min { a, b in
+                let sa = Double(a.dist) + Double(a.start) * w
+                let sb = Double(b.dist) + Double(b.start) * w
+                if sa != sb { return sa < sb }
+                if a.dist != b.dist { return a.dist < b.dist }
+                if a.start != b.start { return a.start < b.start }
+                return a.end < b.end
+            }!
+        }
+
+        let matchStr = haystack.slice(from: chosen.start, to: chosen.end)
+        return (match: matchStr, index: chosen.start)
     }
 }
 

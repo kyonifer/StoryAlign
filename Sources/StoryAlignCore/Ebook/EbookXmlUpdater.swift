@@ -157,7 +157,7 @@ extension EpubXmlUpdater {
             try modifiedElement.text(dtModified)
         }
         else {
-            logger.log(.warn, "Couldn't find dcterms:modified in epub -- adding one" )
+            logger.log(.info, "Couldn't find dcterms:modified in epub -- adding one" )
             let meta = try DomHelpers.buildMeta(attributes: [("property","dcterms:modified")], text: dtModified)
             try metadata.appendChild(meta)
         }

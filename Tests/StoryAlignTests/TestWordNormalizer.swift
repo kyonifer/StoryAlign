@@ -80,7 +80,7 @@ class TestWordNormalizer: XCTestCase {
 
 extension TestWordNormalizer {
     func doTestNormalizerWord(string: String, expected:String) throws {
-        let wordNormalizer = WordNormalizer()
+        let wordNormalizer = WordNormalizer.shared
         let expectedDeltaLen = expected.count - string.count
         let (resultStr, resultDeltaLen) = wordNormalizer.normalizedWord(string)
         XCTAssertEqual(resultStr, expected )

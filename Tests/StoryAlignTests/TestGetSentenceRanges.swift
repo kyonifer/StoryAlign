@@ -174,7 +174,8 @@ extension TestAlignSentences {
 
 
 final class TestRangeMatch: XCTestCase {
-    
+    let lemmatizer = Lemmatizer()
+
     func testRangeMatchIgnoringAllPunct() {
         
         //[DEBUG] [07:31:39.670] Found match at index:7: type:ignoringAllPunctuation: query:that’s you.” haystack:. see? that's you.  queryLen:12 matchLen:10 match: ignoringAllPunctuation
@@ -340,4 +341,147 @@ final class TestRangeMatch: XCTestCase {
         
     }
 
+    func testLemmaBasics() {
+        // NLTagger needs sentence context -- single words come back untagged.
+        XCTAssertEqual(lemmatizer.lemmas(for: "This is a mouse crying"), ["this", "be", "a", "mouse", "cry"])
+        XCTAssertEqual(lemmatizer.lemmas(for: "cried the mock turtle"), ["cry", "the", "mock", "turtle"])
+        XCTAssertEqual(lemmatizer.lemmas(for: "the mice were dancing"), ["the", "mouse", "be", "dance"])
+        XCTAssertEqual(lemmatizer.lemmas(for: "she stretched herself up on tiptoe"), ["she", "stretch", "she", "up", "on", "tiptoe"])
+    }
+
+    func testRangeLemmaMatch() {
+        do {
+            let query = "the ambassadors said, \"!\""
+            let haystack = " the ambassadors said, \"ah, stop, stop, wait, stop."
+            guard let match = aligner.rangeLemmaMatch(in: haystack, query: query, lemmatizer: lemmatizer) else {
+                XCTFail()
+                return
+            }
+            let offset = haystack.distance(from: haystack.startIndex, to: match.lowerBound)
+            XCTAssertEqual(offset, 0)
+        }
+
+        do {
+            let query="most staff tacitly approved of such enterprising space-maximisation."
+            let haystack = "most staff tacitly approved of such enterprising space maximization."
+            let match = aligner.rangeLemmaMatch(in: haystack, query: query, lemmatizer: lemmatizer)
+            XCTAssertEqual(match, nil)
+        }
+
+        // The chapter-10 case: ebook has the past tense, the narrator reads the base form.
+        do {
+            let query = "cried the mock turtle."
+            let haystack = "cry the mock turtle. said the gryphon."
+            guard let match = aligner.rangeLemmaMatch(in: haystack, query: query, lemmatizer: lemmatizer) else {
+                XCTFail()
+                return
+            }
+            let offset = haystack.distance(from: haystack.startIndex, to: match.lowerBound)
+            XCTAssertEqual(offset, 0)
+            XCTAssertEqual(String(haystack[match]), "cry the mock turtle. ")
+        }
+
+        // Same word, opposite direction.
+        do {
+            let query = "cry the mock turtle."
+            let haystack = "cried the mock turtle. said the gryphon."
+            guard let match = aligner.rangeLemmaMatch(in: haystack, query: query, lemmatizer: lemmatizer) else {
+                XCTFail()
+                return
+            }
+            XCTAssertEqual(String(haystack[match]), "cried the mock turtle. ")
+        }
+
+        // Plurals.
+        do {
+            let query = "the mice were dancing."
+            let haystack = "the mouse were dancing. and then they stopped."
+            XCTAssertNotNil(aligner.rangeLemmaMatch(in: haystack, query: query, lemmatizer: lemmatizer))
+        }
+
+        // Must still anchor at the start -- a later occurrence is not a match.
+        do {
+            let query = "cried the mock turtle."
+            let haystack = "said the gryphon. cry the mock turtle."
+            XCTAssertNil(aligner.rangeLemmaMatch(in: haystack, query: query, lemmatizer: lemmatizer))
+        }
+
+        // A genuinely different word is still a mismatch, not a lemma variant.
+        do {
+            let query = "cried the mock turtle."
+            let haystack = "said the mock turtle. and the gryphon laughed."
+            XCTAssertNil(aligner.rangeLemmaMatch(in: haystack, query: query, lemmatizer: lemmatizer))
+        }
+
+        // Punctuation differences alone shouldn't defeat it.
+        do {
+            let query = "\"cried the mock turtle,\""
+            let haystack = "cry the mock turtle. said the gryphon."
+            XCTAssertNotNil(aligner.rangeLemmaMatch(in: haystack, query: query, lemmatizer: lemmatizer))
+        }
+    }
+
+    func testFindNearestMatch() {
+        do {
+            let query = "the ambassadors said, \"!\""
+            let haystack = " the ambassadors said, \"ah, stop, stop, wait, stop."
+            guard let match = FuzzySearcher().findNearestMatch(needle: query, haystack: haystack, maxDist: 6) else {
+                XCTFail()
+                return
+            }
+            XCTAssertEqual(match.index, 1)
+            XCTAssertEqual(match.match, "the ambassadors said, \"ah")
+
+        }
+        do {
+            let query = "stop."
+            let haystack = "ah, stop, stop, wait, stop."
+            guard let match = FuzzySearcher().findNearestMatch(needle: query, haystack: haystack, maxDist: 1) else {
+                XCTFail()
+                return
+            }
+            XCTAssertEqual(match.index, 22)
+            XCTAssertEqual(match.match, "stop.")
+        }
+        do {
+            let query = "stop."
+            let haystack = "ah, stop, stop, wait, stop."
+            guard let match = FuzzySearcher().findNearestMatch(needle: query, haystack: haystack, maxDist: 1, positionBias: .earliestWithinThreshold(1)) else {
+                XCTFail()
+                return
+            }
+            XCTAssertEqual(match.index, 4)
+            XCTAssertEqual(match.match, "stop,")
+        }
+
+        do {
+            let query = "Like his subconscious"
+            let haystack = "like a subconscious. The fool ate bread, like his subconscious"
+            guard let match = FuzzySearcher().findNearestMatch(needle: query, haystack: haystack, maxDist: 5, positionBias: .earliestWithinThreshold(3)) else {
+                XCTFail()
+                return
+            }
+            XCTAssertEqual(match.index, 0)
+            XCTAssertEqual(match.match, "like a subconscious")
+        }
+        do {
+            let query = "Like his subconscious"
+            let haystack = "like a subconscious. The fool ate bread, like his subconscious"
+            guard let match = FuzzySearcher().findNearestMatch(needle: query, haystack: haystack, maxDist: 5, positionBias: .earliestWithinThreshold(2)) else {
+                XCTFail()
+                return
+            }
+            XCTAssertEqual(match.index, 41)
+        }
+
+        do {
+            let query = "dog and his bone"
+            let haystack = "a dog and his bone"
+            guard let match = FuzzySearcher().findNearestMatch(needle: query, haystack: haystack, maxDist: 5, positionBias: .earliestWithinThreshold(5)) else {
+                XCTFail()
+                return
+            }
+            XCTAssertEqual(match.index, 2)
+        }
+    }
 }

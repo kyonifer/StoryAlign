@@ -17,7 +17,8 @@ enum SentenceMatchType : Int, Codable {
     case nearest
     case interpolated
     case recoverable
-    
+    case lemma
+
 }
 
 public struct AlignedSentence : Codable,Sendable {
@@ -55,7 +56,7 @@ public struct AlignedSentence : Codable,Sendable {
     }
     
     var normalizedSentence:String {
-        WordNormalizer().normalizeWordsInSentence(xhtmlSentence)
+        WordNormalizer.shared.normalizeWordsInSentence(xhtmlSentence)
     }
     
     var secondsPerWord:Double {
@@ -135,7 +136,7 @@ class SentenceRange: Codable, @unchecked Sendable {
     var absoluteStart:TimeInterval {
         return audioFile.startTmeInterval + start
     }
-    var absoulteEnd:TimeInterval {
+    var absoluteEnd:TimeInterval {
         return audioFile.startTmeInterval + end
     }
     
@@ -185,5 +186,95 @@ extension [SentenceRange] {
         }
         duration += end - start
         return duration
+    }
+}
+
+
+/// These are some helper functions to keep time stamps constrained to their owning sentences.
+/// For now, this is just for tidiness right as the word aligner reverts to the the original
+/// token timestamps for aligning and does it's own re-clamping back to the sentence range,
+extension SentenceRange {
+
+    func contractTrailingTimeStampsToMatchEnd() {
+        guard !timeStamps.isEmpty else {
+            return
+        }
+        // Walk back over the stamps that start past the new end; each gets a sliver carved out of the
+        // range end, laid backwards. Then pull the last in-range stamp back to make room if it collides.
+        var index = timeStamps.count - 1
+        var sliverEnd = end
+        while index >= 0, timeStamps[index].start > end {
+            timeStamps[index] = timeStamps[index].with( start: sliverEnd - 0.001, end: sliverEnd )
+            sliverEnd -= 0.001
+            index -= 1
+        }
+        // Everything remaining must now fit before sliverEnd, not just before end.
+        while index >= 0, timeStamps[index].end > sliverEnd {
+            let nuEnd = sliverEnd
+            let nuStart = min( timeStamps[index].start, nuEnd - 0.001 )
+            timeStamps[index] = timeStamps[index].with( start: nuStart, end: nuEnd )
+            sliverEnd = nuStart
+            index -= 1
+        }
+    }
+
+    func expandLeadingTimeStampToMatchStart() {
+        guard let first = timeStamps.first else {
+            return
+        }
+        timeStamps[0] = first.with( start: min( first.start, start ) )
+    }
+
+    func expandTrailingTimeStampToMatchEnd() {
+        guard let last = timeStamps.last else {
+            return
+        }
+        timeStamps[timeStamps.count - 1] = last.with( end: max( last.end, end ) )
+    }
+
+    func expandOrContractTrailingTimeStampsToMatchEnd() {
+        guard let last = timeStamps.last else {
+            return
+        }
+        guard last.end != self.end else {
+            return
+        }
+        if last.end < self.end {
+            expandTrailingTimeStampToMatchEnd()
+            return
+        }
+        contractTrailingTimeStampsToMatchEnd()
+    }
+
+    func contractLeadingTimeStampsToMatchStart() {
+        guard !timeStamps.isEmpty else { return }
+        var index = 0
+        while index < timeStamps.count, timeStamps[index].end < start {
+            timeStamps[index] = timeStamps[index].with( start: start, end: start + 0.001 )
+            index += 1
+        }
+        if index < timeStamps.count, timeStamps[index].start < start {
+            timeStamps[index] = timeStamps[index].with( start: min( timeStamps[index].end, start ) )
+        }
+    }
+    /// Spreads the timestamps evenly across the range by token voice length. Used when the range has been
+    /// reassigned rather than nudged, where clamping to the edges would pile them onto one boundary.
+    func redistributeTimeStampsByVoiceLength() {
+        guard timeStamps.isEmpty == false else {
+            return
+        }
+        let vlens = timeStamps.map { max( ($0.token + " ").voiceLength, 0.001 ) }
+        let totalVlen = vlens.reduce(0, +)
+        guard totalVlen > 0 else {
+            return
+        }
+        let secondsPerVlen = (end - start) / totalVlen
+        var lastEnd = start
+        for index in timeStamps.indices {
+            let nuStart = lastEnd
+            let nuEnd = index == timeStamps.count - 1 ? end : nuStart + (vlens[index] * secondsPerVlen)
+            timeStamps[index] = timeStamps[index].with( start: nuStart.roundToMs(), end: max( nuStart + 0.001, nuEnd ).roundToMs() )
+            lastEnd = nuEnd
+        }
     }
 }

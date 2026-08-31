@@ -8,6 +8,7 @@
 
 import Foundation
 import Synchronization
+import NaturalLanguage
 
 typealias FoundMatch =  (index: Int, match: String, matchType:SentenceMatchType)
 
@@ -121,16 +122,19 @@ public struct Aligner : AlignmentSessionProviding, Sendable {
 
         if !sessionConfig.granularity.useWordTokenizer {
             guard let smallTokenItems else {
+                try verify(alignedChapters: refined)
                 progressTracker.updateProgress(for: .align, event: .end)
                 return refined
             }
-            
+
+            // The phrase:sentence expansion granularity
             let phraseChapters = try await align(manifestItems: smallTokenItems, fullTranscription: fullTranscription, transcriptionNgramIndex: transcriptionNgramIndex)
             let combinedChapters = refined.enumerated().map { (index,largeItemChapter) in
                 let phraseChapter = phraseChapters[index]
                 let combinedChapter = phraseChapter.with( alignedSentences:largeItemChapter.alignedSentences, alignedWords:phraseChapter.alignedSentences)
                 return combinedChapter
             }
+            try verify(alignedChapters: combinedChapters)
             progressTracker.updateProgress(for: .align, event: .end)
             return combinedChapters
         }
@@ -168,12 +172,125 @@ public struct Aligner : AlignmentSessionProviding, Sendable {
             let nuAlignedItem = $0.with(alignedWords: nuSentences)
             return nuAlignedItem
         }
-        
+
+        try verify(alignedChapters: refinedWordAlignedChapters)
         progressTracker.updateProgress(for: .alignWords, event: .end)
         
         return refinedWordAlignedChapters
     }
-    
+
+    func verify(alignedChapters:[AlignedChapter]) throws {
+        let nonEmpty = alignedChapters.filter { !$0.alignedSentences.isEmpty }
+        guard nonEmpty.hasEntries else {
+            throw StoryAlignError( "Nothing aligned" )
+        }
+        if !sessionConfig.granularity.useWordTokenizer {
+            verify(alignedChapters: alignedChapters, unitKeypath: \.alignedSentences, checkWords: false) // sentences
+            if sessionConfig.granularityExpansion != nil {
+                verify(alignedChapters: alignedChapters, unitKeypath: \.alignedWords, checkWords: false) //phrases
+            }
+            return
+        }
+        if let granularityExpansionScope = sessionConfig.granularityExpansion?.scope {
+            if granularityExpansionScope.useWordTokenizer {
+                verify(alignedChapters: alignedChapters, unitKeypath: \.alignedSentences, checkWords: true) // segments or groups
+                verify(alignedChapters: alignedChapters, unitKeypath: \.alignedWords, checkWords: true) //  groups or words
+                return
+            }
+        }
+        verify(alignedChapters: alignedChapters, unitKeypath: \.alignedSentences, checkWords: false) // sentences
+        verify(alignedChapters: alignedChapters, unitKeypath: \.alignedWords, checkWords: true) // sentences
+    }
+
+
+    func verify(alignedChapters:[AlignedChapter], unitKeypath:KeyPath<AlignedChapter,[AlignedSentence]>, checkWords:Bool) {
+        let timeStampIssueSeverity:LogLevel = (checkWords || ProcessInfo.isXcodeEnv) ? .warn : .info
+
+        var lastSentence:AlignedSentence? = nil
+        for alignedItem in alignedChapters {
+            let alignedUnits = alignedItem[keyPath:unitKeypath]
+            alignedUnits.enumerated().forEach { (index,sentence) in
+                defer {
+                    lastSentence = sentence
+                }
+
+                if sentence.sentenceRange.timeStamps.hasMixedAudioFiles {
+                    logger.log( timeStampIssueSeverity, "Chapter:\(alignedItem.manifestItem.id) Sentence \(sentence.sentenceId) has timestamps spanning multiple audio files" )
+                }
+
+                guard let lastSentence else {
+                    return
+                }
+
+                let lastSentenceRange = lastSentence.sentenceRange
+                let sentenceRange = sentence.sentenceRange
+
+                let sentenceStartTs = sentenceRange.timeStamps.first
+                let sentenceStartTsIndex = sentenceStartTs?.index ?? -1
+                let lastSentenceEndTs = lastSentenceRange.timeStamps.last
+                let lastSentenceEndTsIndex = lastSentenceEndTs?.index ?? -1
+
+                // Timestamp indices lose meaning during the word alignment phase. Only check these for sentence level checks
+                if !checkWords {
+                    if sentenceStartTsIndex >= 0 {
+                        if sentenceStartTsIndex < lastSentenceEndTsIndex {
+                            logger.log( .warn, "Chapter:\(alignedItem.manifestItem.name) Sentence \(sentenceStartTsIndex) starts before previous sentence \(lastSentenceEndTsIndex)" )
+                        }
+                        if sentenceStartTsIndex == lastSentenceEndTsIndex && !sentence.sharedTimeStamp {
+                            logger.log( .warn, "Chapter:\(alignedItem.manifestItem.name) Sentence \(sentenceStartTsIndex): \(sentence) match:\(sentence.matchText ?? "") shares timestamp with previous sentence \(lastSentenceEndTsIndex): \(lastSentence) match:n \(lastSentence.matchText ?? "") isShared : \(sentence.sharedTimeStamp), \(lastSentence.sharedTimeStamp)" )
+                            
+                        }
+                    }
+                }
+                // The range should contain the audio it claims. Deliberate outward extensions (chapter
+                // openings, end-of-file clamps) are fine; a range narrower than its own timestamps means
+                // something moved the range and left the timestamps behind.
+                if let sentenceStartTs, let sentenceEndTs = sentenceRange.timeStamps.last,
+                   sentenceStartTs.audioFile.filePath == sentenceRange.audioFile.filePath,
+                   sentenceEndTs.audioFile.filePath == sentenceRange.audioFile.filePath {
+                    if sentenceStartTs.start.roundToMs() < sentenceRange.start.roundToMs() || sentenceEndTs.end.roundToMs() > sentenceRange.end.roundToMs() {
+                        logger.log( .warn, "Chapter:\(alignedItem.manifestItem.name) Sentence \(sentence.sentenceId) range \(sentenceRange.start)-\(sentenceRange.end) does not cover its timestamps \(sentenceStartTs.start)-\(sentenceEndTs.end) matchType:\(String(describing:sentence.matchType))" )
+                    }
+                }
+
+                if let sentenceStartTs, let lastSentenceEndTs {
+                    if lastSentenceRange.audioFile.filePath == sentenceRange.audioFile.filePath && sentenceStartTs.start.roundToMs() < lastSentenceEndTs.end.roundToMs() {
+                        logger.log(timeStampIssueSeverity, "Sentence TimeStamps \(sentenceStartTs.start) starts before previous sentence timeStamp ends: \(lastSentenceEndTs.end)")
+                    }
+                }
+
+                guard sentenceRange.audioFile.filePath == lastSentenceRange.audioFile.filePath else {
+                    if lastSentenceRange.end.roundToMs() < lastSentenceRange.audioFile.duration.roundToMs() {
+                        logger.log( .warn, "Chapter:\(alignedItem.manifestItem.id) Sentence \(lastSentence.sentenceId) ends at \(lastSentenceRange.end) leaving \(lastSentenceRange.audioFile.duration - lastSentenceRange.end)s uncovered before the file change" )
+                    }
+                    if sentenceRange.start.roundToMs() > 0 {
+                        let level:LogLevel = sentenceRange.start.roundToMs() > 0.05 ? .warn : .info
+                        logger.log( level, "Chapter:\(alignedItem.manifestItem.id) Sentence \(sentence.sentenceId) starts at \(sentenceRange.start) after a file change, leaving the head of \(sentenceRange.audioFile.filePath.lastPathComponent) uncovered" )
+                    }
+                    return
+                }
+                if sentenceRange.start.roundToMs() < lastSentenceRange.end.roundToMs() {
+                    logger.log( .warn, "Sentence \(sentenceRange.start) starts before previous sentence \(lastSentenceRange.start)" )
+                }
+                //if sentenceRange.start > (lastSentenceRange.end + 0.01) {
+                if sentenceRange.start.roundToMs() > (lastSentenceRange.end.roundToMs()) {
+                    logger.log( .warn, "Time Gap between sentences: \(index) and \(index-1)" )
+                }
+
+                if sentenceRange.timeStamps.hasOverlaps {
+                    logger.log( timeStampIssueSeverity, "Overlapping timestamps in sentence: \(sentenceRange.description) chapter: \(alignedItem.manifestItem.name)" )
+                }
+            }
+        }
+
+        //if checkWords {
+            let allTimeStamps = alignedChapters.flatMap { $0[keyPath: unitKeypath] }.flatMap(\.sentenceRange.timeStamps)
+            if allTimeStamps.hasOverlaps {
+                logger.log( timeStampIssueSeverity, "Overlapping timestamps exist" )
+            }
+        //}
+    }
+
     func align( manifestItems: [EpubManifestItem], fullTranscription: Transcription , transcriptionNgramIndex:NGramIndex ) async throws -> [AlignedChapter] {
         try Task.checkCancellation()
 
@@ -232,16 +349,33 @@ public struct Aligner : AlignmentSessionProviding, Sendable {
             defer {
                 lastAlignedSentence = alignedItem.alignedSentences.last!
             }
-            guard firstAlignedSentence.sentenceId != 0 else {
+
+            let firstSentenceStartOffset = firstAlignedSentence.sentenceRange.timeStamps.first!.startOffset
+            //let gap = firstSentenceStartOffset - (lastAlignedSentence?.sentenceRange.timeStamps.last!.endOffset ?? 0)
+            let lastEndOffset = lastAlignedSentence?.sentenceRange.timeStamps.last!.endOffset ?? -1
+            let gap = firstSentenceStartOffset - (lastEndOffset + 1)
+
+            if gap < 0 && firstAlignedSentence.sentenceId != 0 {
+                logger.log( .warn, "Chapter:\(alignedItem.manifestItem.name) first match at sentenceId \(firstAlignedSentence.sentenceId) overlaps previous chapter by \(-gap). Is this possible?" )
+                    return alignedItem
+            }
+
+            //guard lastAlignedSentence != nil else {
+            //return alignedItem
+            //}
+
+            if gap > 0 && firstAlignedSentence.sentenceId == 0 {
+                logger.log( .debug, "Chapter:\(alignedItem.manifestItem.name) sentence 0 matched \(gap) chars after the previous chapter's end; no leading sentences to recover" )
                 return alignedItem
             }
 
-            let firstSentenceStartOffset = firstAlignedSentence.sentenceRange.timeStamps.first!.startOffset
-            let gap = firstSentenceStartOffset - (lastAlignedSentence?.sentenceRange.timeStamps.last!.endOffset ?? 0)
-            guard gap > 0 else {
+            // End of chapter alignments are more trustworthy than start of chapters due to the inherent fuzziness of
+            // the chapter offset finding. If there's an overlap, re-align first sentence from end of last chapter.
+            let overlapsPrevious = (firstAlignedSentence.sentenceId == 0 && gap < 0)
+            guard gap > 0 || overlapsPrevious else {
                 return alignedItem
             }
-            
+
             var startTransOffset = firstSentenceStartOffset-gap
             if firstAlignedSentence.sentenceRange.audioFile.filePath != lastAlignedSentence?.sentenceRange.audioFile.filePath {
                 let audioFilePath = firstAlignedSentence.sentenceRange.audioFile.filePath
@@ -251,25 +385,138 @@ public struct Aligner : AlignmentSessionProviding, Sendable {
                 }
             }
 
-            let chapterSentences = Array(alignedItem.manifestItem.xhtmlSentences.prefix(firstAlignedSentence.sentenceId))
+
+            if( overlapsPrevious ) {
+                // Sentence 0 matched, but its match absorbed the previous chapter's trailing words. Redo it,
+                // and the sentence after it, from the previous chapter's end.
+                // dropCount indexes alignedSentences; leadingCount counts chapter sentences. They differ
+                // whenever a sentence was skipped.
+                let dropCount = min(2, alignedItem.alignedSentences.count)
+                let leadingCount = alignedItem.alignedSentences[dropCount-1].sentenceId + 1
+                let limitIndex = dropCount + 1
+                let endTransOffset = limitIndex < alignedItem.alignedSentences.count ? (alignedItem.alignedSentences[limitIndex].sentenceRange.timeStamps.first?.startOffset ?? 0) : 0
+                if leadingCount > 2 {
+                    logger.log( .debug, "Leading count is > 2 in overlapPrevious final pass branch. Not sure if this is possible")
+                }
+                let chapterSentences = Array(alignedItem.manifestItem.xhtmlSentences.prefix(leadingCount))
+                if chapterSentences.isEmpty {
+                    return alignedItem
+                }
+
+                // The overlapping match was leaning on characters that are no longer in the window.
+                // Credit back exactly what was withdrawn so the re-align isn't held to a stricter budget.
+                let firstSentenceExtraDist = max(0, startTransOffset - firstSentenceStartOffset)
+                let (alignedSentences, _, _ ) = try alignSentences( manifestItemName:alignedItem.manifestItem.name, chapterStartSentence: 0, xhtmlSentences: chapterSentences, transcription: fullTranscription, startingTransOffset: startTransOffset, endTransOffset:endTransOffset, firstSentenceExtraDist: firstSentenceExtraDist )
+                guard alignedSentences.first?.sentenceId == 0 else {
+                    logger.log( .debug, "Lost sentence0 during final pass realignment (alignedItem.manifestItem.name). Is this possible?")
+                    // The re-align replaces sentences that were already aligned, so a partial result would drop
+                    // them rather than correct them. If sentence 0 didn't come back, fall back to trimming the
+                    // absorbed timestamps off its existing match instead.
+                    guard let trimmed = trimAbsorbedLeadingTimeStamps(from: firstAlignedSentence, startingAt: startTransOffset) else {
+                        logger.log( .warn, "Unable to fix overlapping alignment")
+                        return alignedItem
+                    }
+                    let nuSentences = [trimmed] + Array(alignedItem.alignedSentences.dropFirst(1))
+                    return alignedItem.with(alignedSentences: nuSentences)
+                }
+                let nuSentences = alignedSentences + Array(alignedItem.alignedSentences.dropFirst(dropCount))
+                return alignedItem.with(alignedSentences: nuSentences)
+            }
+
+            // Leading sentences went unmatched. Re-align them into the space between the previous
+            // chapter's end and the first match, bounded by that match so the walk can't run past it.
+            let dropCount = 1
+            let leadingCount = firstAlignedSentence.sentenceId + dropCount
+            let endTransOffset = dropCount < alignedItem.alignedSentences.count ? (alignedItem.alignedSentences[dropCount].sentenceRange.timeStamps.first?.startOffset ?? 0) : 0
+
+            //let endTransOffset = firstSentenceStartOffset
+            let chapterSentences = Array(alignedItem.manifestItem.xhtmlSentences.prefix(leadingCount))
+            if chapterSentences.isEmpty {
+                return alignedItem
+            }
+
+            let (alignedSentences, _, _ ) = try alignSentences( manifestItemName:alignedItem.manifestItem.name, chapterStartSentence: 0, xhtmlSentences: chapterSentences, transcription: fullTranscription, startingTransOffset: startTransOffset, endTransOffset:endTransOffset )
+            //guard alignedSentences.isEmpty == false else {
+            //return alignedItem
+            //}
+            //guard alignedSentences.contains(where: { $0.sentenceId == firstAlignedSentence.sentenceId }) else {
+            //return alignedItem
+            //}
+            //let nuSentences = alignedSentences + alignedItem.alignedSentences
+            //let nuSentences = alignedSentences + Array(alignedItem.alignedSentences.dropFirst(dropCount))
+
+            // If the previously-matched sentence didn't come back, keep its pass-1 alignment rather than
+            // losing it
+            let matchedFirstAgain = alignedSentences.contains { $0.sentenceId == firstAlignedSentence.sentenceId }
+            let nuSentences = matchedFirstAgain ? alignedSentences + Array(alignedItem.alignedSentences.dropFirst(dropCount)) : alignedSentences + alignedItem.alignedSentences
+            if !matchedFirstAgain {
+                logger.log( .debug, "Chapter:\(alignedItem.manifestItem.id) re-align did not recover sentence \(firstAlignedSentence.sentenceId); keeping its original alignment" )
+                return alignedItem
+            }
+
+            return alignedItem.with(alignedSentences: nuSentences)
+
+            /*
+
+
+
+            // dropCount indexes alignedSentences; leadingCount counts chapter sentences. They differ
+            // whenever a sentence was skipped.
+            let dropCount = overlapsPrevious ? min(2, alignedItem.alignedSentences.count) : 0
+            let leadingCount = overlapsPrevious ? alignedItem.alignedSentences[dropCount-1].sentenceId + 1 : firstAlignedSentence.sentenceId
+            //let endTransOffset = dropCount < alignedItem.alignedSentences.count ? (alignedItem.alignedSentences[dropCount].sentenceRange.timeStamps.first?.startOffset ?? 0) : 0
+            let limitIndex = overlapsPrevious ? dropCount + 1 : dropCount
+            let endTransOffset = limitIndex < alignedItem.alignedSentences.count ? (alignedItem.alignedSentences[limitIndex].sentenceRange.timeStamps.first?.startOffset ?? 0) : 0
+            if overlapsPrevious && leadingCount > 2 {
+                print( "dd" )
+                let a = 1
+
+            }
+            let chapterSentences = Array(alignedItem.manifestItem.xhtmlSentences.prefix(leadingCount))
             if chapterSentences.isEmpty {
                 return alignedItem
             }
             
             //let normalizedChapterSentences = try normalize(sentences: Array(chapterSentences) )
-            let (alignedSentences, _, _ ) = try alignSentences( manifestItemName:alignedItem.manifestItem.name, chapterStartSentence: 0, xhtmlSentences: chapterSentences, transcription: fullTranscription, startingTransOffset: startTransOffset )
+            let (alignedSentences, _, _ ) = try alignSentences( manifestItemName:alignedItem.manifestItem.name, chapterStartSentence: 0, xhtmlSentences: chapterSentences, transcription: fullTranscription, startingTransOffset: startTransOffset, endTransOffset:endTransOffset )
             guard alignedSentences.isEmpty == false else {
                 return alignedItem
             }
-            let nuSentences = alignedSentences + alignedItem.alignedSentences
+            //let nuSentences = alignedSentences + (overlapsPrevious ? Array(alignedItem.alignedSentences.dropFirst(leadingCount)) : alignedItem.alignedSentences)
+            let nuSentences = alignedSentences + Array(alignedItem.alignedSentences.dropFirst(dropCount))
             let nuAlignedItem = alignedItem.with(alignedSentences: nuSentences)
             return nuAlignedItem
+             */
         }
         
         let refined = try finalize(alignedItems: alignedItems, transcription: fullTranscription)
         return refined
     }
     
+
+    /// Sentence 0's match absorbed the previous chapter's trailing words. The end is correct; only the
+    /// leading timestamps are wrong. Drop the ones that belong to the previous chapter and restart the
+    /// range at the first survivor. Returns nil if nothing survives or the result would be inverted.
+    func trimAbsorbedLeadingTimeStamps( from alignedSentence:AlignedSentence, startingAt startTransOffset:Int ) -> AlignedSentence? {
+        let sentenceRange = alignedSentence.sentenceRange
+        let surviving = sentenceRange.timeStamps.filter { $0.startOffset >= startTransOffset }
+        guard let firstSurviving = surviving.first else {
+            logger.log( .debug, "Trim would remove every timestamp for \(alignedSentence.xhtmlSentence); leaving as-is" )
+            return nil
+        }
+        if surviving.count == sentenceRange.timeStamps.count {
+            return nil
+        }
+        guard firstSurviving.start < sentenceRange.end || firstSurviving.audioFile.filePath != sentenceRange.audioFile.filePath else {
+            logger.log( .debug, "Trim would invert range for \(alignedSentence.xhtmlSentence); leaving as-is" )
+            return nil
+        }
+
+        let nuRange = SentenceRange( id: sentenceRange.id, start: firstSurviving.start.roundToMs(), end: sentenceRange.end, audioFile: firstSurviving.audioFile, timeStamps: surviving )
+        logger.log( .debug, "Trimmed \(sentenceRange.timeStamps.count - surviving.count) absorbed timestamps from \(alignedSentence.xhtmlSentence)" )
+        return alignedSentence.with( sentenceRange: nuRange )
+    }
+
     func selectManifestItemsToAlign( in epub:EpubDocument ) throws -> [EpubManifestItem] {
         let bodyMatterHrefs = (epub.nav?.landmarks.bodymatterHrefs ?? []).map { $0.hrefWithoutFragment }
         let backMatterHrefs = (epub.nav?.landmarks.backmatterHrefs ?? []).map { $0.hrefWithoutFragment }
@@ -420,7 +667,6 @@ extension Aligner {
                 return alignedItem
             }
 
-
             let doRefine = { (alignedItem:AlignedChapter ) -> AlignedChapter in
                 //let chapterSentences = try normalize(sentences: alignedItem.manifestItem.xhtmlSentences)
                 let (refined,rebuilt) = try refine(alignSentences: alignedItem.alignedSentences, lastSentenceRange:lastSentenceRange, transcription:transcription, xhtmlSentences: alignedItem.manifestItem.xhtmlSentences)
@@ -430,28 +676,41 @@ extension Aligner {
             
             
             let firstSentence = alignedItem.alignedSentences.first!
+
+            /*
             if firstSentence.sentenceId != 0 {
                 return try doRefine(alignedItem)
-            }
-            
+            }*/
+
             guard let last = lastSentenceRange else {
-                firstSentence.sentenceRange.start = 0
+                if firstSentence.sentenceId == 0 {
+                    firstSentence.sentenceRange.start = 0
+                    firstSentence.sentenceRange.expandLeadingTimeStampToMatchStart()
+                }
+                //firstSentence.sentenceRange.start = 0
                 return try doRefine(alignedItem)
             }
             
             if firstSentence.sentenceRange.audioFile.filePath == last.audioFile.filePath  {
-                last.end = firstSentence.sentenceRange.start
+                if firstSentence.sentenceId == 0 {
+                    last.end = firstSentence.sentenceRange.start
+                }
                 return try doRefine(alignedItem)
             }
             last.end = last.audioFile.duration
-            firstSentence.sentenceRange.start = 0
+            last.expandTrailingTimeStampToMatchEnd()
+            if firstSentence.sentenceId == 0 {
+                firstSentence.sentenceRange.start = 0
+                firstSentence.sentenceRange.expandLeadingTimeStampToMatchStart()
+            }
+            //firstSentence.sentenceRange.start = 0
             return try doRefine(alignedItem)
         }
         lastSentenceRange?.end = lastSentenceRange?.audioFile.duration ?? 0
-        
+        lastSentenceRange?.expandTrailingTimeStampToMatchEnd()
+
         return refinedAlignedItems
     }
-    
     
     public func firstGoodChapterIndex( alignedItems: [AlignedChapter], minRunForGood:Int, minInversionTimeDiff: Double ) -> Int? {
         if alignedItems.isEmpty {
@@ -533,7 +792,7 @@ extension Aligner {
     }
     
     func normalize( sentences:[String] ) throws  -> [String] {
-        let wordNormalizer = WordNormalizer()
+        let wordNormalizer = WordNormalizer.shared
         let chapterSentences = sentences.map { wordNormalizer.normalizeWordsInSentence($0).collapseWhiteSpace().trimmed() }
         if chapterSentences.count != sentences.count {
             logger.log( .debug, "Some sentences were empty after normalization. This should not happen.")
@@ -661,7 +920,8 @@ private extension Aligner {
 
 extension Aligner {
 
-    func alignSentences( manifestItemName:String, chapterStartSentence: Int, xhtmlSentences: [String], transcription: Transcription, startingTransOffset: Int ) throws -> (alignedSentences: [AlignedSentence], skippedSentences:[SkippedSentence], transcriptionOffset: Int) {
+    func alignSentences( manifestItemName:String, chapterStartSentence: Int, xhtmlSentences: [String], transcription: Transcription, startingTransOffset: Int, endTransOffset: Int = 0,  firstSentenceExtraDist: Int = 0 ) throws -> (alignedSentences: [AlignedSentence], skippedSentences:[SkippedSentence], transcriptionOffset: Int) {
+        let lemmatizer = Lemmatizer()
         var alignedSentences: [AlignedSentence] = []
         var skippedSentences:[SkippedSentence] = []
 
@@ -672,15 +932,15 @@ extension Aligner {
         let otherTransSentences = transcription.sentences[transcriptionStartSentenceIndex+1 ..< transcription.sentences.count]
         let transcriptionSentences = ([firstTransSentence] + otherTransSentences).map { $0.lowercased() }
         var startSentenceEntry = chapterStartSentence
-        
-        
+
+
         let charactersToRemove: Set<Character> = [".", "-", "_", "(", ")", "[", "]", ",", "/", "?", "!", "@", "#", "$", "%", "^", "&", "*", "`", "~", ";", ":", "=", "'", "\"", "<", ">", "+", "ˌ", "ˈ", "“"]
         
         let isTooShort = { ( sentence: String ) -> Bool  in
             let cleaned = sentence.filter { !charactersToRemove.contains($0) }
             return cleaned.count <= 3
         }
-        
+
         let filteredChapterSentences: [(Int, String)] = try xhtmlSentences.enumerated().filter { (index, sentence) in
             let normalizedSentence = try normalize(sentences:[sentence]).first!
             let cleaned = normalizedSentence.filter { !charactersToRemove.contains($0) }
@@ -737,7 +997,7 @@ extension Aligner {
                 let raw = rawSentences.joined()
                 let safeDrop = min(transcriptionWindowOffset, raw.count)
                 let haystack = String(raw.dropFirst(safeDrop))
-                
+
                 defer {
                     if let foundMatch {
                         logger.log(.debug, "Found match at index:\(foundMatch.index): type:\(foundMatch.matchType) queryLen:\(query.count) matchLen:\(foundMatch.match.count)" )
@@ -746,12 +1006,14 @@ extension Aligner {
                         listUsed = candidateList
                     }
                 }
-                
+
                 // dynamic threshold
-                let baseDist = max(Int(floor(0.25 * Double(query.count))), 1)
+                //let baseDist = max(Int(floor(0.25 * Double(query.count))), 1)
+                let extraDist = sentenceIndex == startSentenceEntry ? firstSentenceExtraDist : 0
+                let baseDist = max(Int(floor(0.25 * Double(query.count))) + extraDist, 1)
                 let drift = transcriptionWindowIndex - lastGoodTranscriptionWindow
                 let threshold = max(1, Int(Double(baseDist) / Double(drift + 1)))
-                
+
                 logger.log(.debug, "Seed:\(ws) Haystack size: \(haystack.count)")
 
                 if haystack.starts(with: query) {
@@ -769,7 +1031,7 @@ extension Aligner {
                     foundMatch = (offset, matched, .ignoringEndsPunctuation)
                     break
                 }
-                
+
                 if let range = rangeExactMatchIgnoringAllPunctuation(in: haystack, query: query) {
                     let matched = String(haystack[range])
                     let offset  = haystack.distance(from: haystack.startIndex, to: range.lowerBound)
@@ -777,11 +1039,19 @@ extension Aligner {
                     break
                 }
 
+                if let range = rangeLemmaMatch(in: haystack, query: query, lemmatizer: lemmatizer) {
+                    let matched = String(haystack[range])
+                    let offset  = haystack.distance(from: haystack.startIndex, to: range.lowerBound)
+                    foundMatch = (offset, matched, .lemma)
+                    break
+                }
+
                 if tooShort {
                     break;
                 }
-                
-                if let m = fuzzySearcher.findNearestMatch(needle: query, haystack: haystack, maxDist: threshold) {
+
+                let earliestCap = max(baseDist / 2, 1)
+                if let m = fuzzySearcher.findNearestMatch(needle: query, haystack: haystack, maxDist: threshold, positionBias: .earliestWithinThreshold( earliestCap )) {
                     if m.index > 200 {
                         logger.log(.debug, "Far away match at index:\(m.index): type:\(m.match): query:\(query) haystack:\(haystack)" )
                     }
@@ -789,14 +1059,40 @@ extension Aligner {
                     break
                 }
             }
-            
+
+            let transcriptionOffset = transcriptionSentences[0..<transcriptionWindowIndex].joined().count
+
+            if endTransOffset > 0 {
+                if let match = foundMatch {
+                    let matchStart = match.index + transcriptionOffset + transcriptionWindowOffset + startingTransOffset
+                    if matchStart >= endTransOffset {
+                        logger.log(.debug, "Match past limit \(endTransOffset) at \(matchStart) for query \(query)")
+                        foundMatch = nil
+                    }
+                }
+            }
+
             guard var firstMatch = foundMatch else {
+                logger.log(.debug, "No match on try \(notFound) for chapterQuery \(query) transcriptionWindow: \(transcriptionWindow)")
+                if tooShort {
+                    // Short sentences only align by exact match at the expected position. Searching further
+                    // windows can only find a coincidence, so skip rather than let it match elsewhere.
+                    logger.log(.debug, "Skipped sentence -- too short to search for: \(sentence)", indentLevel: 1)
+                    if notFound > 0 {
+                        let stranded = filteredChapterSentences[(sentenceIndex - notFound)..<sentenceIndex]
+                        skippedSentences += stranded.map { SkippedSentence(chapterSentence: $0.1, chapterSentenceId: $0.0) }
+                        logger.log(.debug, "Too short found with pending skips at \(sentence): skipping \(stranded.count + 1)", indentLevel: 1)
+                    }
+                    skippedSentences.append( SkippedSentence(chapterSentence: sentence, chapterSentenceId: sentenceId) )
+                    sentenceIndex += 1
+                    notFound = 0
+                    continue
+                }
+
                 sentenceIndex += 1
                 notFound += 1
-                
-                logger.log(.debug, "No match on try \(notFound) for chapterQuery \(query) transcriptionWindow: \(transcriptionWindow)")
 
-                if tooShort || notFound == 3 || sentenceIndex == filteredChapterSentences.count {
+                if /*tooShort ||*/ notFound == 3 || sentenceIndex == filteredChapterSentences.count {
                     let maxTransWindowTries = tooShort ? 2 : 30
                     
                     transcriptionWindowIndex += 1
@@ -826,8 +1122,6 @@ extension Aligner {
             }
             notFound = 0
 
-
-            let transcriptionOffset = transcriptionSentences[0..<transcriptionWindowIndex].joined().count
             let matchStartIndex =  firstMatch.index + transcriptionOffset + transcriptionWindowOffset + startingTransOffset
             guard let startResult = findStartTimestamp(matchStartIndex: matchStartIndex, transcription: transcription) else {
                 sentenceIndex += 1
@@ -840,6 +1134,7 @@ extension Aligner {
                 firstMatch.match.removeLast()
             }
             var start = startResult.start
+            var startTsIndex = startResult.index
             let audiofile = startResult.audioFile
             let endTimeStamp = findEndTimestamp(  fromStartTimeStamp:startResult, forMatch:firstMatch, transcription: transcription)
             let endValue = endTimeStamp.end
@@ -851,10 +1146,46 @@ extension Aligner {
                 let previous = previousSentence.sentenceRange
                 if audiofile.filePath == previous.audioFile.filePath && previous.id == sentenceId - 1 {
                     if previous.timeStamps.first?.index == startResult.index && previous.timeStamps.last?.index == endTimeStamp.index {
-                        logger.log( .debug, "Single timestap for multiple sentences: \(startResult.token)" )
+                    // The previous sentence's entire span is a single timestamp that this sentence also
+                    // starts on, so one token is serving both. (When this sentence is also a single
+                    // timestamp, the spans coincide exactly -- the original case.)
+                    //if previous.timeStamps.count == 1 && previous.timeStamps.first?.index == startResult.index {
+                        logger.log( .debug, "Single timestap for multiple sentences: \(startResult.token). This can happen when the parser splits sentences on a token like 'J.H.'" )
                         previousSentence.sharedTimeStamp = true
                         alignedSentences[alignedSentences.count - 1] = previousSentence
                         sharedTimeStamp = true
+                    }
+                    else if previous.timeStamps.count == 1 && previous.timeStamps.first?.index == startResult.index {
+                        // the previous sentence's whole span is one timestamp that
+                        // this sentence also starts on, but this sentence continues past it. Neither seam trim applies --
+                        // the previous sentence has no second timestamp to give up, and this one's match starts inside
+                        // the token, so it can't give it up either. Marking it sharedTimeStamp routes both into
+                        // rebuildIfNeeded, which redistributes the run by voice length and loses the good alignment
+                        logger.log( .warn, "Sentence \(sentenceId) starts on sentence \(previous.id)'s only timestamp (\(startResult.token)); " )
+                        alignedSentences.removeLast()
+                        skippedSentences.append(SkippedSentence(chapterSentence: previousSentence.xhtmlSentence, chapterSentenceId: previousSentence.sentenceId))
+                    }
+                    else if previous.timeStamps.last?.index == startResult.index {
+                        if previous.timeStamps.count > 1 && matchStartIndex > startResult.startOffset {
+                            // The previous sentence's match overran into this sentence's first token, so the
+                            // token is claimed by both. It belongs to this sentence; give the previous one back
+                            // its earlier end.
+                            logger.log( .debug, "Trimming overlapping boundary timestamp \(startResult.token) from sentence \(previous.id)" )
+                            previous.timeStamps.removeLast()
+                            previous.end = previous.timeStamps.last!.end
+                        }
+                        else if startResult.index < endTimeStamp.index && matchStartIndex <= startResult.startOffset {
+                            // This sentence's match reached backwards into the previous sentence's last token,
+                            // so the token is claimed by both. It belongs to the previous sentence; start this
+                            // one at its next timestamp.
+                            // Never seen this in action. Leave at .warn to capture test data if ever occurs.
+                            logger.log( .warn, "Trimming overlapping leading timestamp \(startResult.token) from sentence \(sentenceId)" )
+                            startTsIndex = startResult.index + 1
+                            start = transcription.wordTimeline[startTsIndex].start
+                        }
+                        else {
+                            logger.log( .warn, "Seam overlap not trimmed -- chapter:\(manifestItemName) sentence \(sentenceId) starts on the last timestamp of \(previous.id) (\(startResult.token)). previous span: \(previous.timeStamps.count) timestamps, matchStart:\(matchStartIndex) tokenStart:\(startResult.startOffset)" )
+                        }
                     }
 
                     let gap = start - previous.end
@@ -881,14 +1212,18 @@ extension Aligner {
                         }
                     }
                     previous.end = start
+                    previous.expandTrailingTimeStampToMatchEnd()
+                    //previous.expandOrContractTrailingTimeStampsToMatchEnd()
                 }
                 else if previous.id == sentenceId - 1 {
                     previous.end = previous.audioFile.duration
+                    previous.expandTrailingTimeStampToMatchEnd()
                     start = 0
                 }
             }
             
-            let timeStamps = Array(transcription.wordTimeline[startResult.index ... endTimeStamp.index])
+            //let timeStamps = Array(transcription.wordTimeline[startResult.index ... endTimeStamp.index])
+            let timeStamps = Array(transcription.wordTimeline[startTsIndex ... endTimeStamp.index])
 
             let sentenceRange = SentenceRange(id: sentenceId, start: start, end: endValue, audioFile: audiofile, timeStamps: timeStamps)
             let alignedSentence = AlignedSentence(xhtmlSentence: xhtmlSentences[sentenceId], sentenceId: sentenceId, sentenceRange: sentenceRange, matchText: foundMatch?.match, matchOffset: foundMatch?.index, matchType: foundMatch?.matchType, sharedTimeStamp: sharedTimeStamp)
@@ -898,7 +1233,20 @@ extension Aligner {
             notFound = 0
             //lastMatchEnd = matchEndOffset
             lastMatchEnd = endTimeStamp.endOffset
-            let windowIndexResult = getWindowIndexFromOffset(window: listUsed, offset: firstMatch.index + firstMatch.match.count + transcriptionWindowOffset)
+            //let windowIndexResult = getWindowIndexFromOffset(window: listUsed, offset: firstMatch.index + firstMatch.match.count + transcriptionWindowOffset)
+                        // If the match ended mid-token and the rest of that token is punctuation, it belongs to this
+                        // sentence -- consume it so the next sentence doesn't match it and land on a timestamp this
+                        // one already owns. If letters remain, they're the next sentence's content; leave them.
+            let matchEndOffset = firstMatch.index + firstMatch.match.count + transcriptionOffset + transcriptionWindowOffset + startingTransOffset
+            var windowOffset = firstMatch.index + firstMatch.match.count + transcriptionWindowOffset
+            if matchEndOffset <= endTimeStamp.endOffset {
+                let remainderStart = matchEndOffset - endTimeStamp.startOffset
+                let remainder = endTimeStamp.token.dropFirst( max(0, remainderStart) )
+                if remainder.allSatisfy({ charactersToRemove.contains($0) || $0.isWhitespace }) {
+                    windowOffset += endTimeStamp.endOffset + 1 - matchEndOffset
+                }
+            }
+            let windowIndexResult = getWindowIndexFromOffset(window: listUsed, offset: windowOffset)
             transcriptionWindowIndex += windowIndexResult.index
             transcriptionWindowOffset = windowIndexResult.offset
             lastGoodTranscriptionWindow = transcriptionWindowIndex
@@ -913,7 +1261,7 @@ extension Aligner {
                 return SkippedSentence( chapterSentence: sentence, chapterSentenceId: sentenceId /*, lastEndFoundOffset16: lastMatchEnd*/)
             }
         }
-        
+
         return (alignedSentences, skippedSentences, lastMatchEnd)
     }
     
@@ -1090,8 +1438,41 @@ extension Aligner {
         }
         return low
     }
-    
-    
+
+    func rangeLemmaMatch(in haystack: String, query: String, lemmatizer:Lemmatizer) -> Range<String.Index>? {
+
+        let tokenizer = Tokenizer()
+        let queryWords = tokenizer.tokenizeWords(text: query)
+        guard queryWords.isEmpty == false else {
+            return nil
+        }
+
+        let haystackWords = tokenizer.tokenizeWords(text: haystack)
+        guard haystackWords.count >= queryWords.count else {
+            return nil
+        }
+        let candidateWords = Array(haystackWords.prefix(queryWords.count))
+
+        guard lemmatizer.wordsMatch( queryWords, candidateWords ) else {
+            return nil
+        }
+
+        let joinedWords = candidateWords.joined()
+
+        // The two tokenizations can disagree -- an ebook hyphenate against the ASR's spaced form -- which
+        // would pair the query's last word against only part of its counterpart and return a truncated range.
+        // Check with a second tokenizer now that a match is on the table; it's rare enough to be cheap here.
+        guard tokenizer.nlTokenizeWords(text: query).count
+                == tokenizer.nlTokenizeWords(text: joinedWords).count else {
+            return nil
+        }
+
+        let startIndex = haystack.startIndex
+        let endIndex = haystack.index(startIndex, offsetBy: joinedWords.count)
+        return startIndex..<endIndex
+    }
+
+
     /*
     func findEndTimestamp(matchEndOffset: Int, transcription: Transcription) -> WordTimeStamp? {
         let timeline = transcription.wordTimeline
@@ -1107,7 +1488,9 @@ extension Aligner {
         }
         let matchEndOffset = fromStartTimeStamp.startOffset + forMatch.match.count - 1
 
-        guard let endIndex = transcription.wordTimeline[fromStartTimeStamp.index... ].firstIndex(where: { $0.startOffset >= matchEndOffset }) else {
+        //guard let endIndex = transcription.wordTimeline[fromStartTimeStamp.index... ].firstIndex(where: { $0.startOffset >= matchEndOffset }) else {
+        // A sentence maps to a single audio file
+        guard let endIndex = transcription.wordTimeline[fromStartTimeStamp.index... ].firstIndex(where: { $0.startOffset >= matchEndOffset || $0.audioFile.filePath != fromStartTimeStamp.audioFile.filePath }) else {
             return fromStartTimeStamp
         }
         let ts = (endIndex > 0 && endIndex > fromStartTimeStamp.index) ? transcription.wordTimeline[endIndex - 1] : fromStartTimeStamp
@@ -1117,7 +1500,7 @@ extension Aligner {
         }
         
         let nextTx = transcription.wordTimeline[ts.index + 1]
-        if nextTx.token.count > 4 || ts.tokenTypeGuess == .sentenceEnd || nextTx.tokenTypeGuess == .sentenceBegin {
+        if nextTx.token.count > 4 || ts.tokenTypeGuess == .sentenceEnd || nextTx.tokenTypeGuess == .sentenceBegin || nextTx.audioFile.filePath != ts.audioFile.filePath {
             return ts
         }
 
@@ -1151,10 +1534,10 @@ extension Aligner {
         // Find the first entry where endOffsetUtf16 exceeds the matchStartIndex.
         
         // fails when token is 1 char ---
-        let index = lowerBound(in: timeline) {
-            $0.endOffset > matchStartIndex || ($0.token.count == 1 && $0.endOffset == matchStartIndex)
-        }
-        //let index = lowerBound(in: timeline) { $0.endOffset >= matchStartIndex }
+        //let index = lowerBound(in: timeline) {
+        //$0.endOffset > matchStartIndex || ($0.token.count == 1 && $0.endOffset == matchStartIndex)
+        //}
+        let index = lowerBound(in: timeline) { $0.endOffset >= matchStartIndex }
 
         guard index < timeline.count else { return nil }
         let entry = timeline[index]
@@ -1207,8 +1590,9 @@ extension Aligner {
             let missingStart =  lastStart
             let missingEnd = missingStart + interpolatedLength
             lastStart = missingEnd
-            let wordTimeStamp = WordTimeStamp(token: missingTimeStampToken, start: missingStart, end: missingEnd, audioFile: audioFile, transcriptionTokens: [], /*voiceLen: vlen,*/ segmentIndex: -1, tokenTypeGuess: .missing, isInterpolated: true)
-            
+            let wordTimeStamp = WordTimeStamp(token: missingTimeStampToken, start: missingStart.roundToMs(), end: missingEnd.roundToMs(), audioFile: audioFile, transcriptionTokens: [], /*voiceLen: vlen,*/ segmentIndex: -1, tokenTypeGuess: .missing, isInterpolated: true)
+            //let wordTimeStamp = WordTimeStamp(token: missingTimeStampToken, start: missingStart, end: missingEnd, audioFile: audioFile, transcriptionTokens: [], /*voiceLen: vlen,*/ segmentIndex: -1, tokenTypeGuess: .missing, isInterpolated: true)
+
             let newRange = SentenceRange(
                 id: index,
                 start: missingStart.roundToMs(),
@@ -1240,11 +1624,11 @@ extension Aligner {
             
             if diff <= 0 {
                 if crossesAudioBoundary {
-                    // The storyTeller platform just ignores these. I'm not sure what the ramifications of trying to interpolate these are, but it seems to improve things a tiny bit in some cases.
                     if firstSentenceRange.start < 0.25 {
                         firstAlignedSentence.sharedTimeStamp = true
                         diff = 0.25
                         firstSentenceRange.start += diff
+                        firstSentenceRange.contractLeadingTimeStampsToMatchStart()
                     }
                     else {
                         diff = firstSentenceRange.start
@@ -1253,6 +1637,7 @@ extension Aligner {
                 else {
                     diff = 0.25
                     lastSentenceRange?.end = firstSentenceRange.start - diff
+                    lastSentenceRange?.contractTrailingTimeStampsToMatchEnd()
                 }
             }
             
@@ -1302,15 +1687,25 @@ extension Aligner {
                     let rangeLength = sentenceRange.end - sentenceRange.start
                     diff = (rangeLength < 0.5) ? rangeLength / 2.0 : 0.25
                     currentSentence.sentenceRange.start = diff.roundToMs()
+                    currentSentence.sentenceRange.contractLeadingTimeStampsToMatchStart()
                 } else {
                     diff = 0.25
                     lastAlignedSentence.sentenceRange.end = (sentenceRange.start - diff).roundToMs()
+                    lastAlignedSentence.sentenceRange.contractTrailingTimeStampsToMatchEnd()
                     interpolated[interpolated.count - 1] = lastAlignedSentence
                 }
             }
             
-            let startPoint = crossesAudioBoundary ? 0.0 : interpolated.last!.sentenceRange.end
-            
+            //let startPoint = crossesAudioBoundary ? 0.0 : interpolated.last!.sentenceRange.end
+            let startPoint = {
+                guard crossesAudioBoundary else {
+                    return interpolated.last!.sentenceRange.end
+                }
+                // The gap can be at the end of the trailing file or the start of the leading one.
+                // Only the latter begins at zero.
+                return gapAudioFile.filePath == lastSentenceRange.audioFile.filePath ? lastSentenceRange.end : 0.0
+            }()
+
             let interpolatedSentences = makeInterpolated(start: startPoint, duration:diff, startSentenceIndex:lastAlignedSentence.sentenceId + 1 , count: missingCount, xhtmlSentences: xhtmlSentences, audioFile: gapAudioFile)
             interpolated += interpolatedSentences
             
@@ -1358,7 +1753,7 @@ extension Aligner {
         
         
         let absoluteStart = max(0,alignedSentences.first!.sentenceRange.absoluteStart - 60)
-        let absoluteEnd = alignedSentences.last!.sentenceRange.absoluteStart + 60
+        let absoluteEnd = alignedSentences.last!.sentenceRange.absoluteEnd + 60
         let unassignedTimeStamps = timeline.filter {
             if $0.absoluteStart < absoluteStart  || $0.absoluteEnd > absoluteEnd {
                 return false
@@ -1379,12 +1774,28 @@ extension Aligner {
             let filePath = sentenceRange.audioFile.filePath
             let windowStart = sentenceRange.start
             let windowEnd   = sentenceRange.end
-            
+
+            let prevEnd = (i > 0 ? out[i-1].sentenceRange.timeStamps.last?.endOffset : nil) ?? -1
+            //let nextStart = (i + 1 < out.count ? out[i+1].sentenceRange.timeStamps.first?.startOffset : nil) ?? prevEnd
+            //let nextStart = out[(i+1)...].lazy.compactMap { $0.sentenceRange.timeStamps.first?.startOffset }.first { $0 > prevEnd } ?? prevEnd
+            let nextStart = out[(i+1)...].lazy.compactMap { $0.sentenceRange.timeStamps.first?.startOffset }.first { $0 > prevEnd } ?? Int.max
+
+            /*
+            let nextStart = out[(i+1)...].lazy
+                .compactMap { $0.sentenceRange.timeStamps.first }
+                .filter { $0.token != missingTimeStampToken }
+                .compactMap { $0.startOffset }
+                .first { $0 > prevEnd } ?? Int.max
+             */
+
             let realTimeStamps = unassignedTimeStamps.compactMap { (timeStamp) -> WordTimeStamp? in
                 if timeStamp.audioFile.filePath != filePath {
                     return nil
                 }
                 if timeStamp.start < windowStart || timeStamp.end > windowEnd {
+                    return nil
+                }
+                if timeStamp.startOffset <= prevEnd || timeStamp.endOffset >= nextStart {
                     return nil
                 }
                 return timeStamp
@@ -1396,12 +1807,10 @@ extension Aligner {
                 continue
             }
 
-            let prevEnd = (i > 0 ? out[i-1].sentenceRange.timeStamps.last?.endOffset : nil) ?? -1
-            let nextStart = (i + 1 < out.count ? out[i+1].sentenceRange.timeStamps.first?.startOffset : nil) ?? prevEnd
             var fill = WordTimeStamp(
                 token: missingTimeStampToken,
-                start: wt.start,
-                end: wt.end,
+                start:sentenceRange.start,
+                end:sentenceRange.end,
                 audioFile: sentenceRange.audioFile,
                 transcriptionTokens: [],
                 //voiceLen: -1,
@@ -1410,7 +1819,8 @@ extension Aligner {
                 isInterpolated: true
             )
             fill.startOffset = prevEnd + 1
-            fill.endOffset = nextStart > 0 ? nextStart - 1 : prevEnd + 1
+            //fill.endOffset = nextStart > 0 ? nextStart - 1 : prevEnd + 1
+            fill.endOffset = nextStart < Int.max ? nextStart - 1 : prevEnd + 1
             sentenceRange.timeStamps = [fill]
             out[i] = alignedSentence.with(sentenceRange: sentenceRange, matchType: .interpolated)
         }
@@ -1474,6 +1884,9 @@ extension Aligner {
             return []
         }
         let durationToAllocate = nextFoundSentence.sentenceRange.end - prevFoundSentence.sentenceRange.start
+        guard durationToAllocate > 0 else {
+            return []
+        }
         var lastEnd:TimeInterval = prevFoundSentence.sentenceRange.start
         
         let sentences = Array(alignedSentences[(prevFoundSentence.sentenceId-chapterSentenceIdOffset) ... (nextFoundSentence.sentenceId-chapterSentenceIdOffset)])
@@ -1481,6 +1894,9 @@ extension Aligner {
         let totalVlen = sentences.map { sentence in
             return ( sentence.xhtmlSentence + " " ).voiceLength
         } .reduce(0, +)
+        guard totalVlen > 0 else {
+            return []
+        }
         let secondsPerVlen = durationToAllocate / totalVlen
         
         for sentence in sentences {
@@ -1490,14 +1906,27 @@ extension Aligner {
             
             let vlen = (sentence.xhtmlSentence + " ").voiceLength
             let nuSentenceDuration:TimeInterval = Double(vlen) * secondsPerVlen
-            sentence.sentenceRange.start = lastEnd.roundToMs()
-            if sentence.sentenceId != nextFoundSentence.sentenceId {
-                let newEnd:TimeInterval = lastEnd + nuSentenceDuration
-                if newEnd > sentence.sentenceRange.start {
-                    sentence.sentenceRange.end = newEnd.roundToMs()
-                    lastEnd = newEnd
+            let nuStart = lastEnd.roundToMs()
+            if sentence.sentenceId == nextFoundSentence.sentenceId {
+                if nuStart < sentence.sentenceRange.end {
+                    let firstStampStart = sentence.sentenceRange.timeStamps.first?.start ?? nuStart
+                    sentence.sentenceRange.start = nuStart
+                    if nuStart > firstStampStart {
+                        // The run took audio this sentence's stamps occupy, so they no longer fit; spread them.
+                        sentence.sentenceRange.redistributeTimeStampsByVoiceLength()
+                    }
+                    // Otherwise the range just extends backwards over a gap and the stamps stay put.
                 }
+                continue
             }
+            let newEnd:TimeInterval = lastEnd + nuSentenceDuration
+            guard newEnd > nuStart else {
+                continue
+            }
+            sentence.sentenceRange.start = nuStart
+            sentence.sentenceRange.end = newEnd.roundToMs()
+            sentence.sentenceRange.redistributeTimeStampsByVoiceLength()
+            lastEnd = newEnd
         }
         
         return rebuiltSentences
@@ -1521,18 +1950,42 @@ extension Aligner {
             }
             
             if let previousSentence = expandedSentences.last {
+                if previousSentence.sentenceRange.audioFile.filePath != sentenceRange.audioFile.filePath {
+                    // This expands an end of audio file duration. This goes beyond the function name, but it is the best place to do this.
+                    let duration = previousSentence.sentenceRange.audioFile.duration
+                    if previousSentence.sentenceRange.end < duration {
+                        previousSentence.sentenceRange.end = duration
+                        previousSentence.sentenceRange.expandTrailingTimeStampToMatchEnd()
+                    }
+                    /*
+                    if sentenceRange.start > 0 {
+                        sentenceRange.start = 0
+                        sentenceRange.expandLeadingTimeStampToMatchStart()
+                    }*/
+                }
+
                 // If the previous range's end overlaps this sentence's start
                 // and they belong to the same audio file, nudge the start.
                 if previousSentence.sentenceRange.end > sentenceRange.start &&
                     previousSentence.sentenceRange.audioFile.filePath == sentenceRange.audioFile.filePath {
                     sentenceRange.start = previousSentence.sentenceRange.end
+                    sentenceRange.contractLeadingTimeStampsToMatchStart()
                 }
-                
-                // If the end time is not greater than the start time, adjust it.
-                if sentenceRange.end.roundToMs() <= sentenceRange.start.roundToMs() {
-                    sentenceRange.end = sentenceRange.start.roundToMs() + 0.001
-                    logger.log(.debug, "Expanded empty sentence range to avoid zero duration.")
+
+                // Fill gaps so timeline is contiguous. These gaps are generally not produced during normal alignment but the fillin and
+                // interpolation passes can create them
+                if previousSentence.sentenceRange.end < sentenceRange.start && previousSentence.sentenceRange.audioFile.filePath == sentenceRange.audioFile.filePath {
+                    previousSentence.sentenceRange.end = sentenceRange.start
+                    //previousSentence.sentenceRange.expandOrContractTrailingTimeStampsToMatchEnd()
+                    previousSentence.sentenceRange.expandTrailingTimeStampToMatchEnd()
+
                 }
+            }
+            // If the end time is not greater than the start time, adjust it.
+            if sentenceRange.end.roundToMs() <= sentenceRange.start.roundToMs() {
+                sentenceRange.end = sentenceRange.start.roundToMs() + 0.001
+                sentenceRange.expandTrailingTimeStampToMatchEnd()
+                logger.log(.debug, "Expanded empty sentence range to avoid zero duration.")
             }
 
             let nuSentence = alignedSentence.with(sentenceRange: sentenceRange, matchType: alignedSentence.matchType)

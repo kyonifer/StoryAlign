@@ -6,17 +6,24 @@
 //
 
 import Foundation
+import Synchronization
 
 
-class WordNormalizer {
+final class WordNormalizer:Sendable {
+    static let shared = WordNormalizer()
     static let emDash = "—"
-    let numberFormatter: NumberFormatter = {
+
+    private let spelledNumberCache = Mutex<[String:String]>([:])
+    private let normalizedWordCache = Mutex<[String:(String,Int)]>([:])
+    private let numberFormatter: NumberFormatter
+
+    public init() {
         let f = NumberFormatter()
         f.numberStyle = .spellOut
-        return f
-    }()
+        self.numberFormatter = f
+    }
     
-    let punctuationMap:[Character: Character] = [
+    private let punctuationMap:[Character: Character] = [
         "“": "\"",
         "”": "\"",
         "„": "\"",
@@ -56,9 +63,15 @@ class WordNormalizer {
         return String(nuChars).replacingOccurrences(of: "--", with: Self.emDash)
     }
 
-    private var spelledNumberCache = [String:String]()
-
     func normalizedWord(_ word: String) -> (String, Int) {
+        if let cached = normalizedWordCache.withLock({ $0[word] }) {
+            return cached
+        }
+        let result = computeNormalizedWord(word)
+        normalizedWordCache.withLock { $0[word] = result }
+        return result
+    }
+    private func computeNormalizedWord(_ word: String) -> (String, Int) {
         let leading  = word.prefix { $0.isWhitespace }
         let trailingChars = word.reversed().prefix { $0.isPunctuation || $0.isWhitespace }
         let trailing = String(trailingChars.reversed())
@@ -83,14 +96,7 @@ class WordNormalizer {
             let nonEmptyNumeric = parts.dropFirst(leadsWithDot ? 1 : 0).allSatisfy { !$0.isEmpty && $0.allSatisfy(\.isNumber) }
             let hasInternalEmpties = parts.dropFirst().contains { $0.isEmpty }
             if hasDots, nonEmptyNumeric, !hasInternalEmpties {
-                func spell(_ s: Substring) -> String {
-                    let key = String(s)
-                    if let cached = spelledNumberCache[key] { return cached }
-                    let val = Int(key)!
-                    let out = numberFormatter.string(from: NSNumber(value: val))!
-                    spelledNumberCache[key] = out
-                    return out
-                }
+
                 let spelledParts = parts.dropFirst(leadsWithDot ? 1 : 0).map { spell($0) }
                 let body = spelledParts.joined(separator: " point ")
                 let joined = leadsWithDot ? "point \(body)" : body
@@ -111,29 +117,10 @@ class WordNormalizer {
             let wordWithNormalizedPunct = normalizePunctuation(word)
             return (wordWithNormalizedPunct, 0)
         }
-        
-        /*
-        guard let i = numberValue else {
-            let afterLeading = word.dropFirst(leading.count)
-            if afterLeading.first == "%", afterLeading.dropFirst().allSatisfy({ $0.isPunctuation }) {
-                let rest = String(afterLeading.dropFirst())
-                let newWord = "\(leading)percent\(rest)"
-                return (newWord, newWord.count - word.count)
-            }
-            let wordWithNormalizedPunct = normalizePunctuation(word)
-            return(wordWithNormalizedPunct,0)
-        }*/
-        //if i > 10000 {
-        //return (normalizePunctuation(word),0)
-        //}
+
 
         let key = String(core)
-        let spelled = spelledNumberCache[key]
-        ?? {
-            let s = numberFormatter.string(from: NSNumber(value: i))!
-            spelledNumberCache[key] = s
-            return s
-        }()
+        let spelled = spelledNumber( for: key, i )
         if trailing.contains("%") {
             let rest = trailing.replacingOccurrences(of: "%", with: "")
             let newWord = "\(leading)\(spelled) percent\(rest)"
@@ -206,4 +193,19 @@ class WordNormalizer {
         }
         return total
     }
+
+    func spell(_ s: Substring) -> String {
+        let key = String(s)
+        return spelledNumber( for: key, Int(key)! )
+    }
+    func spelledNumber( for key:String, _ value:Int ) -> String {
+        if let cached = spelledNumberCache.withLock({ $0[key] }) {
+            return cached
+        }
+        let out = numberFormatter.string(from: NSNumber(value: value))!
+        spelledNumberCache.withLock { $0[key] = out }
+        return out
+    }
+
 }
+

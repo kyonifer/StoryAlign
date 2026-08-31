@@ -53,6 +53,7 @@ public struct AlignmentStats : Codable {
     var matchesIgnoringEndsPunctuation:Int = 0
     var matchesIgnoringAllPunctuation:Int = 0
     var nearMatchs:Int = 0
+    var lemmaMatchs:Int = 0
     var interpolated:Int = 0
     var recoverable:Int = 0
     var skipped:Int = 0
@@ -91,7 +92,7 @@ public struct AlignmentStats : Codable {
         let chapterSentences = alignedChapter.manifestItem.xhtmlSentences
         let skippedSentences = alignedChapter.skippedSentences
         let alignedSentences = alignedChapter.alignedSentences
-                
+        
         self.chapterSentenceCount = chapterSentences.count
         self.wordCount = alignedChapter.alignedSentencesWordCount
         self.skipped = skippedSentences.count
@@ -99,6 +100,7 @@ public struct AlignmentStats : Codable {
         self.trimmedLeadingMatches = alignedSentences.filter { $0.matchType == .trimmedLeading }.count
 
         self.nearMatchs = alignedSentences.filter { $0.matchType == .nearest }.count
+        self.lemmaMatchs = alignedSentences.filter { $0.matchType == .lemma }.count
         self.interpolated = alignedSentences.filter { $0.matchType == .interpolated }.count
         self.recoverable = alignedSentences.filter { $0.matchType == .recoverable }.count
         self.matchesIgnoringEndsPunctuation = alignedSentences.filter { $0.matchType == .ignoringEndsPunctuation }.count
@@ -115,6 +117,7 @@ public struct AlignmentStats : Codable {
         result.wordCount = lhs.wordCount + rhs.wordCount
         result.skipped =  lhs.skipped + rhs.skipped
         result.nearMatchs = lhs.nearMatchs + rhs.nearMatchs
+        result.lemmaMatchs = lhs.lemmaMatchs + rhs.lemmaMatchs
         result.trimmedLeadingMatches = lhs.trimmedLeadingMatches + rhs.trimmedLeadingMatches
         result.exactMatches =  lhs.exactMatches + rhs.exactMatches
         result.matchesIgnoringEndsPunctuation = lhs.matchesIgnoringEndsPunctuation + rhs.matchesIgnoringEndsPunctuation
@@ -148,6 +151,7 @@ extension AlignmentStats : CustomStringConvertible, CustomDebugStringConvertible
             Trimmed leading: \(trimmedLeadingMatches)  (\(matchPercentStr(trimmedLeadingMatches)))
             Trimmed puncutation: \(matchesIgnoringEndsPunctuation)  (\(matchPercentStr(matchesIgnoringEndsPunctuation)))
             Removed punctuation: \(matchesIgnoringAllPunctuation)  (\(matchPercentStr(matchesIgnoringAllPunctuation)))
+            Lemma: \(lemmaMatchs) (\(matchPercentStr(lemmaMatchs)))
             Near: \(nearMatchs)  (\(matchPercentStr(nearMatchs)))
         
         Misses
@@ -722,7 +726,7 @@ public struct TranscriptionStats : Codable {
         self.fastPaced = segments.filter { $0.isFastPaced }.count
         self.averagePace = segments.map { $0.secondsPerWord }.average()
         self.medianPace = segments.map { $0.secondsPerWord }.median()
-        self.avgSecsPerVoiceLen = segments.map { $0.secondsPerVoiceLen }.average()
+        self.avgSecsPerVoiceLen = segments.isEmpty ? 0 : segments.map { $0.secondsPerVoiceLen }.average()
     }
 
     static public func + (lhs: TranscriptionStats, rhs: TranscriptionStats) -> TranscriptionStats {
@@ -732,9 +736,11 @@ public struct TranscriptionStats : Codable {
         result.endGaps = lhs.endGaps + rhs.endGaps
         result.repaired =  lhs.repaired + rhs.repaired
         result.fastPaced = lhs.fastPaced + rhs.fastPaced
-        result.averagePace = (lhs.averagePace * Double(lhs.segmentsCount) + rhs.averagePace * Double(rhs.segmentsCount)) / ( Double(lhs.segmentsCount+rhs.segmentsCount ))
+        let totalSegsCount =  Double(lhs.segmentsCount+rhs.segmentsCount )
+
+        result.averagePace = totalSegsCount == 0 ? 0 : (lhs.averagePace * Double(lhs.segmentsCount) + rhs.averagePace * Double(rhs.segmentsCount)) / totalSegsCount
         result.medianPace = -1
-        result.avgSecsPerVoiceLen = (lhs.avgSecsPerVoiceLen * Double(lhs.segmentsCount) + rhs.avgSecsPerVoiceLen * Double(rhs.segmentsCount)) / ( Double(lhs.segmentsCount+rhs.segmentsCount ))
+        result.avgSecsPerVoiceLen = totalSegsCount == 0 ? 0 : (lhs.avgSecsPerVoiceLen * Double(lhs.segmentsCount) + rhs.avgSecsPerVoiceLen * Double(rhs.segmentsCount)) / totalSegsCount
         return result
     }
     static public func += (lhs: inout TranscriptionStats, rhs: TranscriptionStats) {
