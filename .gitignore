@@ -14,3 +14,5 @@ Package.resolved
 *.mp3
 **.xcworkspacedata
 benchmarks
+run
+default.profraw
