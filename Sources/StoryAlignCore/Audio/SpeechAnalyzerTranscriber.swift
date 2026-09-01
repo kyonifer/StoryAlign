@@ -10,6 +10,7 @@ import Foundation
 import Speech
 import Synchronization
 
+@available(macOS 26.0, iOS 26.0, *)
 fileprivate let activeRequestsCountMutex = Mutex(0)
 
 public enum SpeechAnalyzerBias: String, Codable, OrderedCaseIterable,Sendable {

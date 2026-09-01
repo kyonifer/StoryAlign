@@ -212,7 +212,7 @@ extension AlignmentViewModel {
                 audioBookURLs: [m4bURL],
             )
 
-            let concurrency = 0
+            let concurrency = 4
 
             let cfg = AlignmentConfig(
                 audioLoaderType: .avfoundation,
@@ -351,7 +351,7 @@ extension AlignmentViewModel {
             case .epub:
                 return [UTType(filenameExtension: "epub") ?? .data]
             case .m4b:
-                return [UTType(filenameExtension: "m4b") ?? .audio, .audio]
+                return [UTType(filenameExtension: "m4b") ?? .audio, .audio, UTType(filenameExtension: "zip") ?? .archive]
             case .model:
                 return [UTType(filenameExtension: "bin") ?? .data, .data]
             case .modelcEncoder:

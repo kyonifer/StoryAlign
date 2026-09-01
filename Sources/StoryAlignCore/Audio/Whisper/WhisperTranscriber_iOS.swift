@@ -7,24 +7,34 @@
 //
 import Foundation
 import Synchronization
+import os
 
 #if OS_HAS_HARD_MEMORY_LIMIT
 
-fileprivate struct TranscriptionMemoryState {
+fileprivate struct TranscriptionMemoryState : Sendable {
     var activeTranscriptionCount = 0
     var reservedInFlight = 0
 }
 
+@available(iOS 18.0, *)
 fileprivate let s_activeTranscriptionsStateMutex = Mutex(TranscriptionMemoryState())
+fileprivate let s_activeTranscriptionsStateMutex_iOS17 = OSAllocatedUnfairLock(initialState: (TranscriptionMemoryState()))
 
 extension WhisperTranscriber {
+    static var availableMemory:Int {
+#if targetEnvironment(simulator)
+        return Int.max
+#endif
+        return os_proc_available_memory()
+    }
+
     func warmupModel( epub:EpubDocument, audioBook:AudioBook ) async throws {
         session.progressTracker.updateProgress(for: .model, event: .start, item:whisperConfig.modelName)
         let mlModelSize = try Self.ensureEnoughMemoryForModelLoad(whisperConfig: whisperConfig,logger: session.logger)
         whisperLogger.collectInfo = true
-        let before = os_proc_available_memory()
+        let before = Self.availableMemory
         let context = try WhisperContextPool.acquire( session: session, config: whisperConfig)
-        let after = os_proc_available_memory()
+        let after = Self.availableMemory
         whisperLogger.collectInfo = false
         self.modelFootprint = whisperLogger.memUsage + mlModelSize
 
@@ -38,7 +48,7 @@ extension WhisperTranscriber {
     func transcribe( epub:EpubDocument, audioBook:AudioBook ) async throws -> [RawTranscription] {
         let longestChapterDuration = audioBook.longestChapterDuration
         let estimatedMemUsage = estimateMemUsage(duration: longestChapterDuration)
-        if estimatedMemUsage >= os_proc_available_memory() {
+        if estimatedMemUsage >= Self.availableMemory {
             throw StoryAlignError( "Not enough memory for whisper transcriber. Try a smaller model or SpeechAnalyzer framework." )
         }
         return try await doTranscribe( epub: epub, audioBook: audioBook )
@@ -83,7 +93,7 @@ extension WhisperTranscriber {
     static func ensureEnoughMemoryForModelLoad(whisperConfig:WhisperConfig, logger:Logger) throws -> Int {
         let (modelFileSize, mlEncoderSize) = try Self.modelFileSizes(forModelPath: whisperConfig.modelFile)
         let minMem = modelFileSize + mlEncoderSize + 128_000_000
-        let availMem = os_proc_available_memory()
+        let availMem = Self.availableMemory
         if availMem < minMem {
             if mlEncoderSize > 0 {
                 throw StoryAlignError("Not enough memory to load model -- try removing mlmodelc folder")
@@ -133,8 +143,8 @@ extension WhisperTranscriber {
         let estimatedMemUsage = estimateMemUsage(duration: audioFile.duration)
         var consecutiveEmptyQTries = 0
         while true {
-            let (enoughMemSpace, activeTranscriptionCount) = s_activeTranscriptionsStateMutex.withLock { state -> (Bool, Int) in
-                let availMem = os_proc_available_memory() - state.reservedInFlight
+            let (enoughMemSpace, activeTranscriptionCount) = withLock { state -> (Bool, Int) in
+                let availMem = Self.availableMemory - state.reservedInFlight
                 logger.log( .info, "Estimated mem usage: \(estimatedMemUsage) availMem: \(availMem) audioFile.duration: \(audioFile.duration)")
 
                 if( availMem - estimatedMemUsage ) <= 0 {
@@ -164,15 +174,20 @@ extension WhisperTranscriber {
     }
 
     func releaseMemoryBudget(estimatedMemUsage: Int, audioFile:AudioFile) {
-        let inFlight = s_activeTranscriptionsStateMutex.withLock { state -> Int in
+        let inFlight = withLock { state -> Int in
             state.activeTranscriptionCount -= 1
             state.reservedInFlight -= estimatedMemUsage
             return state.activeTranscriptionCount
         }
         logger.log(.info, "WhisperTranscriber active transcriptions: \(inFlight) - \(audioFile.filePath.lastPathComponent)")
     }
+
+    fileprivate func withLock<T:Sendable>(_ body: @Sendable (inout TranscriptionMemoryState) -> sending T) -> sending T {
+        if #available(iOS 18.0, *) {
+            return s_activeTranscriptionsStateMutex.withLock(body)
+        }
+        return s_activeTranscriptionsStateMutex_iOS17.withLock(body)
+    }
 }
 
 #endif
-
-

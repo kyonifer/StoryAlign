@@ -9,55 +9,13 @@
 import Foundation
 import Synchronization
 import NaturalLanguage
+import os
 
 typealias FoundMatch =  (index: Int, match: String, matchType:SentenceMatchType)
 
 fileprivate let OFFSET_SEARCH_WINDOW_SIZE = 5000
 
-final class UsedOffets : Sendable {
-    private let offsetsMutex: Mutex<[(start: Int, end: Int)]>
-    
-    init(count:Int) {
-        let initial = Array(0..<count).map { _ in (start: 0, end: 0) }
-        self.offsetsMutex = Mutex(initial)
-    }
 
-    func markUsed(index:Int, start:Int, end:Int) {
-        offsetsMutex.withLock { arr in
-            arr[index] = (start: start, end: end)
-        }
-    }
-    
-    func startsAfter( index:Int ) -> Int {
-        offsetsMutex.withLock { offsetsArr in
-            var i = index - 1
-            while( i >= 0 ) {
-                let offset = offsetsArr[i]
-                if offset.end != 0 {
-                    return offset.end
-                }
-                if offset.start != 0 {
-                    return offset.start
-                }
-                i -= 1
-            }
-            return 0
-        }
-    }
-    func endsBefore( index:Int ) -> Int {
-        offsetsMutex.withLock { offsetsArr in
-            var i = index + 1
-            while( i < offsetsArr.count ) {
-                let offset = offsetsArr[i]
-                if offset.start != 0 {
-                    return offset.start
-                }
-                i += 1
-            }
-            return 0
-        }
-    }
-}
 
 public struct Aligner : AlignmentSessionProviding, Sendable {
     public let session:AlignmentSession
@@ -297,8 +255,7 @@ public struct Aligner : AlignmentSessionProviding, Sendable {
         guard let lastItem = manifestItems.reversed().first( where: { $0.spineItemIndex >= 0 } ) else {
             return []
         }
-        let usedTranscriptionOffsets = UsedOffets(count: lastItem.spineItemIndex+1)
-
+        let usedTranscriptionOffsets = UsedOffsetsFactory.usedOffsets(count: lastItem.spineItemIndex+1)
         let nThreads = sessionConfig.concurrency
         let firstPassAlignments:[AlignedChapter] = try await manifestItems.asyncCompactMap(concurrency: nThreads) { (manifestItem) -> AlignedChapter? in
             guard let alignedItem = try align(manifestItem: manifestItem, withTranscription: fullTranscription, usedOffsets: usedTranscriptionOffsets, transcriptionNGramIndex: transcriptionNgramIndex ) else {
@@ -598,7 +555,7 @@ public struct Aligner : AlignmentSessionProviding, Sendable {
 extension Aligner {
 
     //func align( manifestItem:EpubManifestItem, withTranscription transcription:Transcription, startsAfterOffset:Int, endsBeforeOffset:Int, transcriptionNGramIndex:NGramIndex? ) throws -> AlignedChapter? {
-    func align( manifestItem:EpubManifestItem, withTranscription transcription:Transcription, usedOffsets:UsedOffets, transcriptionNGramIndex:NGramIndex? ) throws -> AlignedChapter? {
+    func align( manifestItem:EpubManifestItem, withTranscription transcription:Transcription, usedOffsets:UsedOffsetsProtocol, transcriptionNGramIndex:NGramIndex? ) throws -> AlignedChapter? {
 
         logger.log(.info, "Aligning \(manifestItem.name)")
 
@@ -845,7 +802,7 @@ private extension Aligner {
         return nil
     }
     
-    private func findBestOffset2( manifestItem: EpubManifestItem, epubChapterSentences: [String], transcription: Transcription, usedOffsets:UsedOffets, index: NGramIndex ) -> (startSentence: Int, transcriptionOffset: Int)? {
+    private func findBestOffset2( manifestItem: EpubManifestItem, epubChapterSentences: [String], transcription: Transcription, usedOffsets:UsedOffsetsProtocol, index: NGramIndex ) -> (startSentence: Int, transcriptionOffset: Int)? {
         let manifestItemId = manifestItem.id
         let transcriptionText = transcription.transcription
         let textCount = transcriptionText.count

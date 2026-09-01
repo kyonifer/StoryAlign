@@ -54,7 +54,7 @@ class WhisperTranscriber : Transcriber, AlignmentSessionProviding, @unchecked Se
         let progressUpdater = WhisperProgressUpdater(session: session, audioFile: audioFile)
         progressUpdater.updateProgress(percent: 0, event:.start)
 
-        let cancelFlag = WhisperCancelFlag()
+        let cancelFlag = WhisperCancelFlagFactory.cancelFlag()
 
         let initialPrompt = ""
         let fullParams = WhisperFullParams( withInitialPrompt:initialPrompt, whisperProgressUpdater: progressUpdater, cancelFlag: cancelFlag, config: whisperConfig)

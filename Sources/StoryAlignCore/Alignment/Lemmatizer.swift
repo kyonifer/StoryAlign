@@ -7,7 +7,6 @@
 
 import Foundation
 import NaturalLanguage
-import Synchronization
 
 /// Lemmatizes words for the alignment matchers. NLTagger needs sentence context for best
 /// results, but cache works best on single words, so build up cache from sentence results

@@ -7,14 +7,20 @@
 
 import Foundation
 import Synchronization
-
+import os
 
 final class WordNormalizer:Sendable {
     static let shared = WordNormalizer()
     static let emDash = "—"
 
-    private let spelledNumberCache = Mutex<[String:String]>([:])
-    private let normalizedWordCache = Mutex<[String:(String,Int)]>([:])
+
+    private let cache:WordNormalizerCacheProtocol = {
+        if #available(iOS 18.0, *) {
+            return WordNormalizerCache()
+        }
+        return WordNormalizerCache_iOS17()
+    }()
+
     private let numberFormatter: NumberFormatter
 
     public init() {
@@ -64,11 +70,11 @@ final class WordNormalizer:Sendable {
     }
 
     func normalizedWord(_ word: String) -> (String, Int) {
-        if let cached = normalizedWordCache.withLock({ $0[word] }) {
+        if let cached = cache.normalizedWordInfo(for: word) {
             return cached
         }
         let result = computeNormalizedWord(word)
-        normalizedWordCache.withLock { $0[word] = result }
+        cache.store(normalizedWordInfo: result, key: word)
         return result
     }
     private func computeNormalizedWord(_ word: String) -> (String, Int) {
@@ -199,13 +205,59 @@ final class WordNormalizer:Sendable {
         return spelledNumber( for: key, Int(key)! )
     }
     func spelledNumber( for key:String, _ value:Int ) -> String {
-        if let cached = spelledNumberCache.withLock({ $0[key] }) {
+        if let cached = cache.spelledNumber(for: key) {
             return cached
         }
         let out = numberFormatter.string(from: NSNumber(value: value))!
-        spelledNumberCache.withLock { $0[key] = out }
+        cache.store(spelledNumber: out, key: key)
         return out
     }
 
 }
 
+
+////////////////////////////////////////
+// MARK: WordNormalizedCache
+//
+protocol WordNormalizerCacheProtocol : Sendable {
+    func spelledNumber(for key:String ) -> String?
+    func store( spelledNumber:String, key:String )
+    func normalizedWordInfo(for key:String ) -> (String,Int)?
+    func store( normalizedWordInfo:(String,Int), key:String )
+}
+
+@available(iOS 18.0, *)
+final class WordNormalizerCache : WordNormalizerCacheProtocol {
+    private let spelledNumberCache = Mutex<[String:String]>([:])
+    private let normalizedWordCache = Mutex<[String:(String,Int)]>([:])
+
+    func spelledNumber(for key:String ) -> String? {
+        spelledNumberCache.withLock { $0[key] }
+    }
+    func store( spelledNumber:String, key:String ) {
+        spelledNumberCache.withLock { $0[key] = spelledNumber }
+    }
+    func normalizedWordInfo(for key:String ) -> (String,Int)? {
+        normalizedWordCache.withLock { $0[key] }
+    }
+    func store( normalizedWordInfo:(String,Int), key:String ) {
+        normalizedWordCache.withLock { $0[key] = normalizedWordInfo }
+    }
+}
+final class WordNormalizerCache_iOS17 :WordNormalizerCacheProtocol {
+    private let spelledNumberCache = OSAllocatedUnfairLock(initialState: [String:String]() )
+    private let normalizedWordCache = OSAllocatedUnfairLock(initialState:[String:(String,Int)]() )
+
+    func spelledNumber(for key:String ) -> String? {
+        spelledNumberCache.withLock { $0[key] }
+    }
+    func store( spelledNumber:String, key:String ) {
+        spelledNumberCache.withLock { $0[key] = spelledNumber }
+    }
+    func normalizedWordInfo(for key:String ) -> (String,Int)? {
+        normalizedWordCache.withLock { $0[key] }
+    }
+    func store( normalizedWordInfo:(String,Int), key:String ) {
+        normalizedWordCache.withLock { $0[key] = normalizedWordInfo }
+    }
+}

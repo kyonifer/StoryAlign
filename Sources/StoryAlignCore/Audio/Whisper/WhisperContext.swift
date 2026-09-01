@@ -56,7 +56,7 @@ class WhisperFullParams {
     let initialPrompt:String
     let initialPromptCstr :UnsafeMutablePointer<CChar>?
     
-    init( withInitialPrompt:String, whisperProgressUpdater progressUpdater:WhisperProgressUpdater, cancelFlag:WhisperCancelFlag, config:WhisperConfig ) {
+    init( withInitialPrompt:String, whisperProgressUpdater progressUpdater:WhisperProgressUpdater, cancelFlag:WhisperCancelFlagProtocol, config:WhisperConfig ) {
         let maxThreads = max(1, min(8, ProcessInfo.processInfo.processorCount - 2))
         
         //paramsPtr = whisper_full_default_params_by_ref(WHISPER_SAMPLING_GREEDY)!
@@ -99,8 +99,8 @@ class WhisperFullParams {
         let progressUpdaterPtr = Unmanaged.passUnretained(progressUpdater).toOpaque()
         paramsPtr.pointee.progress_callback_user_data = progressUpdaterPtr
         
-        paramsPtr.pointee.abort_callback = WhisperCancelFlag.whisperCppAbortCallBack
-        let cancelFlagPtr = Unmanaged.passUnretained(cancelFlag).toOpaque()
+        paramsPtr.pointee.abort_callback = type(of: cancelFlag).whisperCppAbortCallBack
+        let cancelFlagPtr = Unmanaged.passUnretained(cancelFlag as AnyObject).toOpaque()
         paramsPtr.pointee.abort_callback_user_data = cancelFlagPtr
         
         
